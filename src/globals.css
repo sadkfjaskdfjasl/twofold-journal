@@ -54,3 +54,6 @@ nav{display:flex;flex:none;height:54px;padding-top:1px;border-top:1px dashed #c4
 .signatureRow{width:100%;display:flex;align-items:center;gap:8px;text-align:left;min-height:44px;padding:8px 12px;margin:0 0 10px;color:#655139;background:#fcf7ea;border:1px solid #ddd0b7;border-radius:5px}
 .signatureRow strong{margin-left:auto;color:#16668a;overflow-wrap:anywhere}.signatureRow svg{flex-shrink:0}
 .recordByline{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:4px 9px;color:#756b5c;font-size:13px;font-weight:normal}.recordByline strong{color:#695031;overflow-wrap:anywhere}.recordByline span{font-variant-numeric:tabular-nums}
+.manualQuestions{display:grid;gap:14px}.manualQuestion{margin:0;min-width:0;padding:8px 12px 12px;border:1px solid #d7cfbf;border-radius:6px}.manualQuestion legend{color:#746653;font-size:13px;padding:0 5px}.manualQuestion .textlink{min-height:36px}.profilePage p,.profilePage p small{white-space:pre-wrap;overflow-wrap:anywhere}
+
+.albumPicker{display:grid;gap:8px}.albumPicker>small,.albumPicker li small{color:#685c4a}.albumPicker ul{margin:0;padding:0;list-style:none;max-height:14rem;overflow:auto}.albumPicker li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #ded7cb}.albumPicker li span{flex:1;min-width:0;overflow-wrap:anywhere}.albumPicker p{margin:0}.albumPicker li button{min-height:36px}

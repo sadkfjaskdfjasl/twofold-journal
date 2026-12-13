@@ -1,11 +1,12 @@
 "use client";
 import {useEffect,useState,useRef} from "react";
 import {BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Heart, Menu, Plus, Smile, Feather, Shuffle, Maximize, X, NotebookTabs, Image as Picture} from "lucide-react";
-import {day,diff,fmt,recordTime,nextDate,shelf,sections,type Row,type Data} from "./model";
+import {day,diff,fmt,imageData,recordTime,nextDate,shelf,sections,type Row,type Data} from "./model";
 import {asset,journalRead,journalWrite,signOut} from "./network";
 import PhoneViewport from "./phone-viewport";
-import Editor,{type Draft} from "./editor";
+import Editor,{type Draft,type AlbumFile} from "./editor";
 import Places from "./places";
+import {profileQuestions} from "./profileQuestions";
 const art=(name:string)=>asset("art/"+name+".png");
 const icon=(name:string)=><img src={art(name)} className="itemIcon" alt=""/>;
 
@@ -34,6 +35,30 @@ export default function Journal(){
  async function write(kind:string,data:Data,r?:Row,image="",rid?:string){if(mutating.current)throw Error("正在保存");mutating.current=true;setBusy(true);try{
  const res=await journalWrite({kind,id:r?.id||rid||crypto.randomUUID(),rev:r?.rev||0,data,image});const o=await res.json() as {id:string;error?:string};if(!res.ok){if(res.status===409)await refresh();throw Error(o.error||"保存失败")}await refresh();return o.id as string
  }finally{mutating.current=false;setBusy(false)}}
+ async function saveAlbum(files:AlbumFile[],data:Data,update:(id:string,status:AlbumFile["status"],error?:string)=>void){
+   if(mutating.current)throw Error("正在保存");
+   mutating.current=true;setBusy(true);
+   let failed=0;
+   try{
+     for(const item of files.filter(f=>f.status!=="saved")){
+       update(item.id,"uploading");
+       try{
+         let image:string;
+         try{image=await imageData(item.file);}catch{throw Error("无法读取，请换用 JPG 或 PNG");}
+         const res=await journalWrite({kind:"memory",id:item.id,rev:0,data,image});
+         if(res.status===409){
+           const sync=await journalRead();
+           const records:Row[]=sync.ok?(await sync.json()).rows:[];
+           if(!records.some(r=>r.id===item.id&&r.owner===me&&r.kind==="memory"&&r.data.photo))throw Error("同步失败，请重试");
+         }else if(!res.ok){const out=await res.json();throw Error(out.error||"上传失败，请重试");}
+         update(item.id,"saved");
+       }catch(error){failed++;update(item.id,"failed",error instanceof TypeError?"网络中断，请重试":error instanceof Error?error.message:"上传失败，请重试");}
+     }
+     await refresh();
+     if(failed)throw Error("还有 "+failed+" 张未保存，可重试或移除。");
+     edit(null);go(files.length===1&&draft?.after?draft.after.replace("NEW",files[0].id):"memory");notice("已保存 "+files.length+" 张照片");
+   }finally{mutating.current=false;setBusy(false);}
+ }
  async function toggle(k:string,ref:string){const prev=mine(k,ref);try{await write(k,{ref,active:prev?.data.active==="1"?"0":"1"},prev)}catch(e){notice(String(e))}}
  function navRow(k:string,hint?:string){return <button key={k} className="listrow" onClick={()=>go(k)}>{icon(sections[k][1])}<b>{sections[k][0]}</b><small>{hint}</small><ChevronRight size={16}/></button>}
  const partner=rows.find(r=>r.owner!==me)?.owner||"";
@@ -51,10 +76,11 @@ export default function Journal(){
    const signed=r.kind==="diary"||r.kind==="mood";
    return <small className={signed?"recordByline":undefined}>
      {signed?<><strong>{name(r.owner)}</strong><span>{recordTime(r)}</span></>:stamp(r)||name(r.owner)}
+     {signed&&r.data.includeIP==="1"&&<span className="networkLabel">IP 属地 · {r.data.region||"属地未知"}</span>}
      {r.data.visibility==="private"&&<span> · 仅自己可见</span>}
    </small>;
  }
- function card(r:Row){return <button className={"entry "+r.kind} key={r.id} onClick={()=>go(r.kind+"/"+r.id)}>{r.data.photo&&<img className="thumb" alt="" src={getPhoto(r)}/>}<span>{byline(r)}<b>{r.data.title||r.data.mood||r.data.text||sections[r.kind]?.[0]}</b><em>{[r.data.tag,r.data.care,r.data.title||r.data.mood?r.data.text:""].filter(Boolean).join(" · ")}</em></span><ChevronRight size={16}/></button>}
+ function card(r:Row){return <button className={"entry "+r.kind} key={r.id} onClick={()=>go(r.kind+"/"+r.id)}>{r.data.photo&&<img className="thumb" alt="" src={getPhoto(r)}/>}<span>{byline(r)}<b>{r.data.title||r.data.mood||r.data.text||(r.kind==="memory"?"相册照片":sections[r.kind]?.[0])}</b><em>{[r.data.tag,r.data.care,r.data.title||r.data.mood?r.data.text:""].filter(Boolean).join(" · ")}</em></span><ChevronRight size={16}/></button>}
  function timeline(){const xs=rows.filter(r=>["memory","mood","event","diary"].includes(r.kind));return <>{head("恋爱时间线",textLink("设置起点",()=>openForm("start")))}{start&&<p className="strip">从 {fmt(start.data.date)} 开始，今天是第 {elapsed} 天。</p>}<div className="actions"><button className="soft" onClick={()=>{if(!xs.length){notice("写下第一条记录，就能随机回看了");return}const r=xs[Math.floor(Math.random()*xs.length)];go(r.kind+"/"+r.id)}}><Shuffle size={15}/> 随机翻一天</button></div>{xs.sort((a,b)=>stamp(b).localeCompare(stamp(a))).map(r=><div key={r.id} className="timelineItem">{start&&<small>第 {diff(r.data.date,start.data.date)+1} 天</small>}{card(r)}</div>)}{!xs.length&&empty("从第一页开始","写一篇日记，或添加一段回忆。","diary")}</>}
  function likesForWish(r:Row){return all("like").filter(l=>l.data.ref===r.id && l.data.active==="1");}
  function wishCard(r:Row){
@@ -71,7 +97,14 @@ export default function Journal(){
  if(page==="all")return <>{head("手帐目录")}{books()}{[...essentials,"mood","timeline","install"].map(k=>navRow(k))}<div className="actions"><button className="soft" onClick={signOut}>退出当前账号</button></div></>;
  if(page==="timeline")return timeline();
  if(page==="install")return <>{head("手机全屏体验")}<div className="prose"><h3>iPhone</h3><p>在 Safari 打开本站，点「分享」→「添加到主屏幕」，开启「作为网页 App 打开」。从桌面图标进入即可独立显示。</p><h3>Android</h3><p>在 Chrome 菜单选择「安装应用」或「添加到主屏幕」。支持全屏的浏览器也可以点下方按钮。</p><button className="primary" onClick={async()=>{try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else notice("请从主屏幕图标进入全屏体验")}catch{notice("当前浏览器请使用添加到主屏幕")}}}><Maximize size={16}/> 进入全屏</button></div></>;
- if(page==="profile")return <>{head("两人说明书",textLink("编辑我的一页",()=>openForm("profile")))}{[me,partner].map((u,i)=>{const p=all("profile").find(r=>r.owner===u);return <article className="profilePage" key={i}><h3>{p?.data.title||(i?"另一半":"我的一页")}</h3>{p?[["最近爱喝",p.data.drink],["希望怎么陪我",p.data.comfort],["让我开心的小事",p.data.gift]].map(([k,v])=><p key={k}><small>{k}</small>{v||"还没填写"}</p>):<p>{i?"等对方写下自己的喜好。":"写下最近的喜好，让对方来翻一翻。"}</p>}</article>})}</>;
+ if(page==="profile")return <>{head("两人说明书",textLink("编辑我的一页",()=>openForm("profile")))}{[me,partner].map((u,i)=>{
+   const profile=all("profile").find(r=>r.owner===u);
+   const questions=profileQuestions(profile?.data);
+   return <article className="profilePage" key={i}><h3>{profile?.data.title||(i?"另一半":"我的一页")}</h3>
+     {questions.length?questions.map(item=><p key={item.id}><small>{item.prompt}</small>{item.answer||"还没填写"}</p>)
+       :<p>{i?"对方还没有添加问答。":"点「编辑我的一页」，写下你想让对方了解的问题和答案。"}</p>}
+   </article>;
+ })}</>;
  const sub=sections[page];if(!sub)return null;
  let xs=all(page).filter(r=>[r.data.title,r.data.text,r.data.tag,r.data.mood].some(s=>s?.includes(query))||!query);
  if(when)xs=xs.filter(r=>r.data.date===when);
@@ -93,9 +126,9 @@ export default function Journal(){
  const piece=(a:Row)=><article className="perspective" key={a.id}><small>{name(a.owner)}的视角</small>{photo(a)}<p>{a.data.text}</p></article>;
  const ownView=mine("view",r.id),letter=mine("letter",r.id);
  return <><div className="sectionHead"><span className="dateLabel">{byline(r)}</span>{owner&&r.kind!=="capsule"&&textLink("编辑",()=>openForm(r.kind,r))}</div>
- <article className={"detailBody "+r.kind}><h2>{d.title||d.mood||sections[r.kind]?.[0]}</h2>
+ <article className={"detailBody "+r.kind}><h2>{d.title||d.mood||(r.kind==="memory"?"相册照片":sections[r.kind]?.[0])}</h2>
  {r.kind==="event"&&<div className="poster" style={d.photo?{backgroundImage:"linear-gradient(#0004,#0006),url("+getPhoto(r)+")"}:{}}><b>{diffLabel(diff(nextDate(d.date,d.repeat==="annual",today),today))}</b><strong>{Math.abs(diff(nextDate(d.date,d.repeat==="annual",today),today))}</strong><span>天 · {fmt(nextDate(d.date,d.repeat==="annual",today))}</span></div>}
- {["diary","mood"].includes(r.kind)&&d.includeIP==="1"&&<small className="networkLabel">记录 IP · {d.network||"未取得"}</small>}{r.kind==="place"&&<Places items={[r]}/>}
+ {r.kind==="place"&&<Places items={[r]}/>}
  {r.kind!=="event"&&r.kind!=="memory"&&photo(r)}{r.kind!=="memory"&&<p>{d.text}</p>}{d.tag&&<small>适合 · {d.tag}</small>}{d.care&&<p>希望你 · {d.care}</p>}{r.kind==="diary"&&d.mood&&<p>那天的心情 · {d.mood}</p>}
  {r.kind==="memory"&&<>{piece(r)}{all("view").filter(x=>x.data.ref===r.id).map(piece)}{!owner&&<button className="soft" onClick={()=>openForm("view",ownView,{ref:r.id})}>{ownView?"编辑我的视角":"＋ 添加我的视角"}</button>}{all("mood").filter(x=>x.data.date===d.date&&x.data.visibility!=="private").map(x=><p key={x.id}>{byline(x)} · {x.data.mood}</p>)}</>}
  {r.kind==="note"&&<button disabled={busy} className="soft" onClick={()=>toggle("star",r.id)}>{mine("star",r.id)?.data.active==="1"?"★ 已收藏":"☆ 收藏纸条"}</button>}
@@ -109,6 +142,6 @@ export default function Journal(){
  <div className="clipboard"><img className="clip" alt="" src={art("clip")}/><main ref={main}><div className="paperContent">{problem&&<div className="error" role="status">{problem} <button onClick={refresh}>重试</button></div>}{page==="home"?home():id?(row?detail(row):<p className="strip">{me?"此记录不可用":"正在翻开手帐…"}</p>):list()}</div></main>
  <nav>{tabItems.map(([k,t,I])=><button key={k} className={(page===k||(k==="all"&&!["home","diary","mood","memory"].includes(page)))?"active":""} onClick={()=>go(k)}><I size={24}/><span>{t}</span></button>)}</nav></div>
  {quick&&<div className="veil" onClick={()=>showQuick(false)}><section className="popup" role="dialog" aria-modal="true" aria-label="新建记录" onClick={e=>e.stopPropagation()}><div className="sectionHead"><h2>记下今天</h2><button aria-label="关闭" onClick={()=>showQuick(false)}><X size={20}/></button></div><div className="quickGrid">{quickItems.map(([k,t,I])=><button key={k} onClick={()=>openForm(k,undefined,undefined,k+"/NEW")}><I/>{t}</button>)}</div></section></div>}
- {draft&&<Editor key={draft.kind+(draft.row?.id||"")} draft={draft} rows={rows} close={()=>{if(!mutating.current)edit(null)}} save={async(data,img)=>{let prev=draft.row;if(draft.kind==="mood")prev=all("mood").find(r=>r.owner===me&&r.data.date===data.date);const saved=draft.kind==="nickname"?await write("profile",{...prev?.data,title:data.title.trim()},prev):await write(draft.kind,data,prev,img);edit(null);if(draft.after)go(draft.after.replace("NEW",saved));notice(draft.kind==="nickname"?"昵称已更新":"已保存到手帐")}}/>}
+ {draft&&<Editor key={draft.kind+(draft.row?.id||"")} draft={draft} rows={rows} saveAlbum={saveAlbum} close={()=>{if(!mutating.current)edit(null)}} save={async(data,img)=>{let prev=draft.row;if(draft.kind==="mood")prev=all("mood").find(r=>r.owner===me&&r.data.date===data.date);const saved=draft.kind==="nickname"?await write("profile",{...prev?.data,title:data.title.trim()},prev):await write(draft.kind,data,prev,img);edit(null);if(draft.after)go(draft.after.replace("NEW",saved));notice(draft.kind==="nickname"?"昵称已更新":"已保存到手帐")}}/>}
  {message&&<div role="status" className="toast">{message}</div>}</div></PhoneViewport>
 }

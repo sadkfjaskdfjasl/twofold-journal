@@ -1,8 +1,18 @@
 export type Data = Record<string,string>;
-export type Row = {id:string;kind:string;owner:string;rev:number;data:Data};
+export type Row = {id:string;kind:string;owner:string;rev:number;createdAt?:string;data:Data};
 export const day = () => new Date(Date.now()+28800000).toISOString().slice(0,10);
 export const diff=(a:string,b:string)=>Math.round((Date.parse(a)-Date.parse(b))/86400000);
 export const fmt=(d:string)=>d?.replaceAll("-",".");
+export function recordTime(row:Row){
+ if(row.data.time)return [fmt(row.data.date),row.data.time].filter(Boolean).join(" ");
+ // Older entries have a chosen day but no clock time. Keep the two facts separate.
+ const saved=row.createdAt ? Date.parse(row.createdAt) : NaN;
+ if(!Number.isFinite(saved))return fmt(row.data.date);
+ const beijing=new Date(saved+28800000).toISOString();
+ const savedDay=beijing.slice(0,10),clock=beijing.slice(11,16);
+ return savedDay===row.data.date ? fmt(savedDay)+" · "+clock+" 保存"
+   : fmt(row.data.date)+" · 首次保存 "+fmt(savedDay)+" "+clock;
+}
 export function nextDate(date:string,annual:boolean,today:string){
  if(!annual||date>=today)return date;
  let year=Number(today.slice(0,4)); for(let i=0;i<9;i++,year++){const s=year+date.slice(4);if(s>=today&&new Date(s).toISOString().startsWith(s))return s}

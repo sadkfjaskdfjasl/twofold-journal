@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState,useRef} from "react";
 import {BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Heart, Menu, Plus, Smile, Feather, Shuffle, Maximize, X, NotebookTabs, Image as Picture} from "lucide-react";
-import {day,diff,fmt,nextDate,shelf,sections,type Row,type Data} from "./model";
+import {day,diff,fmt,recordTime,nextDate,shelf,sections,type Row,type Data} from "./model";
 import {asset,journalRead,journalWrite,signOut} from "./network";
 import PhoneViewport from "./phone-viewport";
 import Editor,{type Draft} from "./editor";
@@ -30,7 +30,7 @@ export default function Journal(){
  function go(to:string){location.hash=encodeURI(to);showQuick(false)}
  function openForm(k:string,r?:Row,defaults?:Data,after?:string){showQuick(false);if(!me){notice(problem||"正在连接手帐，请稍后再试");return}
  if(k==="diary"&&!r){const marked=all("mood").find(x=>x.owner===me&&x.data.date===(defaults?.date||day()));if(marked)defaults={...defaults,mood:marked.data.mood,visibility:marked.data.visibility||"shared"}}
- if(k==="book")r=notebook;if(k==="start")r=start;if(k==="profile")r=mine("profile");if(k==="mood"&&!r)r=all("mood").find(a=>a.owner===me&&a.data.date===(defaults?.date||day()));edit({kind:k,row:r,defaults,after})}
+ if(k==="start")r=start;if(k==="profile"||k==="nickname")r=mine("profile");if(k==="mood"&&!r)r=all("mood").find(a=>a.owner===me&&a.data.date===(defaults?.date||day()));edit({kind:k,row:r,defaults,after})}
  async function write(kind:string,data:Data,r?:Row,image="",rid?:string){if(mutating.current)throw Error("正在保存");mutating.current=true;setBusy(true);try{
  const res=await journalWrite({kind,id:r?.id||rid||crypto.randomUUID(),rev:r?.rev||0,data,image});const o=await res.json() as {id:string;error?:string};if(!res.ok){if(res.status===409)await refresh();throw Error(o.error||"保存失败")}await refresh();return o.id as string
  }finally{mutating.current=false;setBusy(false)}}
@@ -44,10 +44,17 @@ export default function Journal(){
  const diffLabel=(n:number)=>n===0?"就在今天":n>0?"还有":"已经";
  function eventBar(r:Row,d:string){const n=diff(d,today);return <button className={"eventBar "+(n<0?"past":"")} onClick={()=>go("event/"+r.id)} key={r.id}><span>{r.data.title} <small>{diffLabel(n)}</small></span><b>{Math.abs(n)}</b><em>天</em></button>}
  function hero(){const digits=String(start?elapsed:today.slice(8)||"··").split("");return <button className="hero" onClick={()=>start?go("timeline"):openForm("start")}><span className="dateTab"><i/> {today?fmt(today):"今日"} <i/></span><span className="heroBody"><span className="heroCopy"><small><i className="tinyHeart">♥</i> {start?"恋爱纪念":"今日手帐"}</small><strong>{start?"我们在一起":"两个人的日历"}</strong><span>{start?"始于 "+fmt(start.data.date):"＋ 设置恋爱起点"}</span></span><span className="flipGroup">{digits.map((n,i)=><i className="flip" key={i}>{n}</i>)}<em>{start?"天":"日"}</em></span></span></button>}
- function moodsModule(){return <>{head("今天的心情",textLink("心情手记",()=>go("mood")))}<div className="moodDuo">{[me,partner].map((u,i)=>{const m=u?moodsToday.find(r=>r.owner===u):undefined;return <button className={"moodTile tint"+i} key={i} onClick={()=>m?(i?go("mood/"+m.id):openForm("mood",m)):i?go("mood"):openForm("mood")}><span className="moodFace">{m&&/^\p{Extended_Pictographic}/u.test(m.data.mood)?Array.from(m.data.mood)[0]:i?"☾":"☀"}</span><span><b>{i?(partner?name(partner):"另一半"):name(me)}</b><small>{m?.data.mood|| (i?"等待分享":"记下心情")}</small></span></button>})}</div></>}
+ function moodsModule(){return <>{head("今天的心情",textLink("心情手记",()=>go("mood")))}<div className="moodDuo">{[me,partner].map((u,i)=>{const m=u?moodsToday.find(r=>r.owner===u):undefined;return <button className={"moodTile tint"+i} key={i} onClick={()=>m?(i?go("mood/"+m.id):openForm("mood",m)):i?go("mood"):openForm("mood")}><span className="moodFace">{m&&/^\p{Extended_Pictographic}/u.test(m.data.mood)?Array.from(m.data.mood)[0]:i?"☾":"☀"}</span><span><b>{i?(partner?name(partner):"另一半"):name(me)}</b><small>{m?.data.mood|| (i?"等待分享":"记下心情")}</small>{m&&<small>{m.data.time||recordTime(m)}</small>}</span></button>})}</div></>}
  function home(){return <>{hero()}<div className="homeGrid"><div>{head("我们的手帐")}{books()}{head("纪念日倒计时",textLink("添加",()=>openForm("event")))}{recent.length?recent.slice(0,3).map(x=>eventBar(x.r,x.date)):<button className="emptyEvent" onClick={()=>openForm("event")}>{icon("calendar")}<span><b>下一个特别的日子</b><small>记下生日、周年或下次见面</small></span><strong>＋</strong></button>}</div><div>{moodsModule()}{head("两人生活")}{["wish","note","capsule"].map(k=>navRow(k))}</div></div></>}
  const empty=(title:string,desc:string,k?:string)=><div className="empty">{icon(sections[page]?.[1]||"calendar")}<h3>{title}</h3><p>{desc}</p>{k&&<button className="primary" onClick={()=>openForm(k)}>{sections[page]?.[2]||"写下第一条"}</button>}</div>;
- function card(r:Row){return <button className={"entry "+r.kind} key={r.id} onClick={()=>go(r.kind+"/"+r.id)}>{r.data.photo&&<img className="thumb" alt="" src={getPhoto(r)}/>}<span><small>{stamp(r)||name(r.owner)} {["diary","mood"].includes(r.kind)?"· "+name(r.owner):""} {r.data.visibility==="private"?"· 仅自己可见":""}</small><b>{r.data.title||r.data.mood||r.data.text||sections[r.kind]?.[0]}</b><em>{[r.data.tag,r.data.care,r.data.title||r.data.mood?r.data.text:""].filter(Boolean).join(" · ")}</em></span><ChevronRight size={16}/></button>}
+ function byline(r:Row){
+   const signed=r.kind==="diary"||r.kind==="mood";
+   return <small className={signed?"recordByline":undefined}>
+     {signed?<><strong>{name(r.owner)}</strong><span>{recordTime(r)}</span></>:stamp(r)||name(r.owner)}
+     {r.data.visibility==="private"&&<span> · 仅自己可见</span>}
+   </small>;
+ }
+ function card(r:Row){return <button className={"entry "+r.kind} key={r.id} onClick={()=>go(r.kind+"/"+r.id)}>{r.data.photo&&<img className="thumb" alt="" src={getPhoto(r)}/>}<span>{byline(r)}<b>{r.data.title||r.data.mood||r.data.text||sections[r.kind]?.[0]}</b><em>{[r.data.tag,r.data.care,r.data.title||r.data.mood?r.data.text:""].filter(Boolean).join(" · ")}</em></span><ChevronRight size={16}/></button>}
  function timeline(){const xs=rows.filter(r=>["memory","mood","event","diary"].includes(r.kind));return <>{head("恋爱时间线",textLink("设置起点",()=>openForm("start")))}{start&&<p className="strip">从 {fmt(start.data.date)} 开始，今天是第 {elapsed} 天。</p>}<div className="actions"><button className="soft" onClick={()=>{if(!xs.length){notice("写下第一条记录，就能随机回看了");return}const r=xs[Math.floor(Math.random()*xs.length)];go(r.kind+"/"+r.id)}}><Shuffle size={15}/> 随机翻一天</button></div>{xs.sort((a,b)=>stamp(b).localeCompare(stamp(a))).map(r=><div key={r.id} className="timelineItem">{start&&<small>第 {diff(r.data.date,start.data.date)+1} 天</small>}{card(r)}</div>)}{!xs.length&&empty("从第一页开始","写一篇日记，或添加一段回忆。","diary")}</>}
  function likesForWish(r:Row){return all("like").filter(l=>l.data.ref===r.id && l.data.active==="1");}
  function wishCard(r:Row){
@@ -72,8 +79,8 @@ export default function Journal(){
  if(filter==="已收藏")xs=xs.filter(r=>mine("star",r.id)?.data.active==="1");
  if(["待完成","已完成"].includes(filter))xs=xs.filter(r=>all("memory").some(m=>m.data.wish===r.id)===(filter==="已完成"));
  if(["diary","memory","mood"].includes(page))xs.sort((a,b)=>stamp(b).localeCompare(stamp(a)));
- return <>{head(page==="diary"?bookName:sub[0],page==="diary"?textLink("改名",()=>openForm("book",notebook,{title:bookName})):all(page).length?textLink(sub[2],()=>openForm(page)):undefined)}
- {page==="diary"&&all(page).length>0&&<button className="soft" onClick={()=>openForm("diary")}><Feather size={16}/>写日记</button>}
+ return <>{head(page==="diary"?bookName:sub[0],all(page).length?textLink(sub[2],()=>openForm(page)):undefined)}
+ {["diary","mood"].includes(page)&&<button className="signatureRow" disabled={!me} onClick={()=>openForm("nickname")}><Feather size={17}/><span>我的署名</span><strong>{mine("profile")?.data.title||"设置我的昵称"}</strong><ChevronRight size={15}/></button>}
  {page==="place"&&<Places autoLocate items={all("place")} open={id=>go("place/"+id)}/>}
  {all(page).length>0&&<div className="filters"><input type="search" aria-label="搜索记录" placeholder="搜索记录" value={query} onChange={e=>search(e.target.value)}/>{["diary","mood","memory"].includes(page)&&<input type="date" aria-label="按日期筛选" value={when} onChange={e=>whenSet(e.target.value)}/>}</div>}
  {["wish","note","diary"].includes(page)&&all(page).length>0&&<div className="chips">{(page==="wish"?["全部","待完成","已完成"]:page==="note"?["全部","已收藏"]:["全部","我写的"]).map(f=><button key={f} className={filter===f?"selected":""} onClick={()=>filterBy(f)}>{f}</button>)}</div>}
@@ -85,12 +92,12 @@ export default function Journal(){
  const photo=(a:Row)=>a.data.photo?<img className="recordPhoto" alt="记录的照片" src={getPhoto(a)}/>:null;
  const piece=(a:Row)=><article className="perspective" key={a.id}><small>{name(a.owner)}的视角</small>{photo(a)}<p>{a.data.text}</p></article>;
  const ownView=mine("view",r.id),letter=mine("letter",r.id);
- return <><div className="sectionHead"><span className="dateLabel">{stamp(r)||name(r.owner)} {["diary","mood"].includes(r.kind)?"· "+name(r.owner):""} {d.visibility==="private"?"· 仅自己可见":""}</span>{owner&&r.kind!=="capsule"&&textLink("编辑",()=>openForm(r.kind,r))}</div>
+ return <><div className="sectionHead"><span className="dateLabel">{byline(r)}</span>{owner&&r.kind!=="capsule"&&textLink("编辑",()=>openForm(r.kind,r))}</div>
  <article className={"detailBody "+r.kind}><h2>{d.title||d.mood||sections[r.kind]?.[0]}</h2>
  {r.kind==="event"&&<div className="poster" style={d.photo?{backgroundImage:"linear-gradient(#0004,#0006),url("+getPhoto(r)+")"}:{}}><b>{diffLabel(diff(nextDate(d.date,d.repeat==="annual",today),today))}</b><strong>{Math.abs(diff(nextDate(d.date,d.repeat==="annual",today),today))}</strong><span>天 · {fmt(nextDate(d.date,d.repeat==="annual",today))}</span></div>}
  {["diary","mood"].includes(r.kind)&&d.includeIP==="1"&&<small className="networkLabel">记录 IP · {d.network||"未取得"}</small>}{r.kind==="place"&&<Places items={[r]}/>}
  {r.kind!=="event"&&r.kind!=="memory"&&photo(r)}{r.kind!=="memory"&&<p>{d.text}</p>}{d.tag&&<small>适合 · {d.tag}</small>}{d.care&&<p>希望你 · {d.care}</p>}{r.kind==="diary"&&d.mood&&<p>那天的心情 · {d.mood}</p>}
- {r.kind==="memory"&&<>{piece(r)}{all("view").filter(x=>x.data.ref===r.id).map(piece)}{!owner&&<button className="soft" onClick={()=>openForm("view",ownView,{ref:r.id})}>{ownView?"编辑我的视角":"＋ 添加我的视角"}</button>}{all("mood").filter(x=>x.data.date===d.date&&x.data.visibility!=="private").map(x=><p key={x.id}>{name(x.owner)}那天 · {x.data.mood}</p>)}</>}
+ {r.kind==="memory"&&<>{piece(r)}{all("view").filter(x=>x.data.ref===r.id).map(piece)}{!owner&&<button className="soft" onClick={()=>openForm("view",ownView,{ref:r.id})}>{ownView?"编辑我的视角":"＋ 添加我的视角"}</button>}{all("mood").filter(x=>x.data.date===d.date&&x.data.visibility!=="private").map(x=><p key={x.id}>{byline(x)} · {x.data.mood}</p>)}</>}
  {r.kind==="note"&&<button disabled={busy} className="soft" onClick={()=>toggle("star",r.id)}>{mine("star",r.id)?.data.active==="1"?"★ 已收藏":"☆ 收藏纸条"}</button>}
  {["place","event","wish"].includes(r.kind)&&<>{head(r.kind==="wish"?"完成后的回忆":"关联回忆")}{related.map(card)}<button className="soft" onClick={()=>openForm("memory",undefined,{[r.kind]:r.id,title:d.title,date:day()},"memory/NEW")}>{r.kind==="wish"?"完成心愿，记为回忆":"＋ 添加一段回忆"}</button></>}
  {r.kind==="capsule"&&<>{d.date>today?<><div className="seal">✉</div><p>距离开封还有 {diff(d.date,today)} 天</p><p>{all("letter").filter(l=>l.data.ref===r.id).length} 封信已封存</p>{!letter&&<button className="primary" onClick={()=>openForm("letter",undefined,{ref:r.id})}>写信并封存</button>}</>:<>{head("胶囊已打开")}{all("letter").filter(l=>l.data.ref===r.id).map(l=><article className="perspective" key={l.id}><small>{name(l.owner)}的信</small><p>{l.data.text}</p></article>)}{!all("letter").some(l=>l.data.ref===r.id)&&<p>这枚胶囊没有封存信件。</p>}</>}</>}
@@ -102,6 +109,6 @@ export default function Journal(){
  <div className="clipboard"><img className="clip" alt="" src={art("clip")}/><main ref={main}><div className="paperContent">{problem&&<div className="error" role="status">{problem} <button onClick={refresh}>重试</button></div>}{page==="home"?home():id?(row?detail(row):<p className="strip">{me?"此记录不可用":"正在翻开手帐…"}</p>):list()}</div></main>
  <nav>{tabItems.map(([k,t,I])=><button key={k} className={(page===k||(k==="all"&&!["home","diary","mood","memory"].includes(page)))?"active":""} onClick={()=>go(k)}><I size={24}/><span>{t}</span></button>)}</nav></div>
  {quick&&<div className="veil" onClick={()=>showQuick(false)}><section className="popup" role="dialog" aria-modal="true" aria-label="新建记录" onClick={e=>e.stopPropagation()}><div className="sectionHead"><h2>记下今天</h2><button aria-label="关闭" onClick={()=>showQuick(false)}><X size={20}/></button></div><div className="quickGrid">{quickItems.map(([k,t,I])=><button key={k} onClick={()=>openForm(k,undefined,undefined,k+"/NEW")}><I/>{t}</button>)}</div></section></div>}
- {draft&&<Editor key={draft.kind+(draft.row?.id||"")} draft={draft} rows={rows} close={()=>{if(!mutating.current)edit(null)}} save={async(data,img)=>{let prev=draft.row;if(draft.kind==="mood")prev=all("mood").find(r=>r.owner===me&&r.data.date===data.date);const saved=await write(draft.kind,data,prev,img);edit(null);if(draft.after)go(draft.after.replace("NEW",saved));notice("已保存到手帐")}}/>}
+ {draft&&<Editor key={draft.kind+(draft.row?.id||"")} draft={draft} rows={rows} close={()=>{if(!mutating.current)edit(null)}} save={async(data,img)=>{let prev=draft.row;if(draft.kind==="mood")prev=all("mood").find(r=>r.owner===me&&r.data.date===data.date);const saved=draft.kind==="nickname"?await write("profile",{...prev?.data,title:data.title.trim()},prev):await write(draft.kind,data,prev,img);edit(null);if(draft.after)go(draft.after.replace("NEW",saved));notice(draft.kind==="nickname"?"昵称已更新":"已保存到手帐")}}/>}
  {message&&<div role="status" className="toast">{message}</div>}</div></PhoneViewport>
 }

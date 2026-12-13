@@ -46,3 +46,8 @@ nav{display:flex;flex:none;height:54px;padding-top:1px;border-top:1px dashed #c4
 @media(max-width:355px){.bookType{letter-spacing:0}.moodFace{width:29px;height:29px}.flipGroup{gap:1px}.hero{padding:10px}.toolbar{height:48px}.flip{width:27px}.heroCopy strong{font-size:20px}}
 .deviceViewport { grid-template: minmax(0,1fr) / minmax(0,1fr); }
 .loginBar{justify-content:center}.loginPage{display:grid;place-items:center}.loginPage form{width:100%;padding:28px;max-width:400px;text-align:center}.loginPage form>img{border-radius:16px;box-shadow:0 3px 8px #573f242c}.loginPage h2{font:750 26px/1.5 "Songti SC",Georgia,serif;margin:16px 0 28px}.loginPage label{text-align:left}.loginPage .primary{width:100%;margin-top:8px}
+.toolbar h1,.book strong,.sectionHead h2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toolbar h1{flex:1;text-align:center}.sectionHead .textlink{flex-shrink:0}
+.locateTools{display:flex;align-items:center;gap:10px;margin:9px 0 14px}.locateTools button{flex-shrink:0}.locateTools small,.networkLabel{font-size:12px;color:#685c4a}
+.ipOption{display:flex;align-items:center;gap:8px}.sheet form .ipOption input{width:18px;height:18px;accent-color:#167bb4}
+.wishCard{display:flex;align-items:center;gap:7px}.wishCard .entry{flex:1;min-width:0}.vote{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;border:1px solid #d4c6b7;border-radius:8px;background:#fffaf1;color:#805e52;min-height:40px;padding:5px 8px}.vote[aria-pressed=true]{color:#ac4744;background:#fff0ea}

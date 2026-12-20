@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState,useRef} from "react";
-import {BookOpen, CalendarDays, Camera, ChevronLeft, ChevronRight, Heart, Menu, Plus, Smile, Feather, Shuffle, Maximize, X, NotebookTabs, Image as Picture} from "lucide-react";
+import {BookOpen, CalendarDays, ChevronLeft, ChevronRight, Heart, Plus, Smile, Shuffle, Maximize, NotebookTabs, Image as Picture} from "lucide-react";
 import {day,diff,fmt,imageData,recordTime,nextDate,shelf,sections,type Row,type Data} from "./model";
 import {asset,journalRead,journalWrite,signOut} from "./network";
 import PhoneViewport from "./phone-viewport";
@@ -11,10 +11,10 @@ const art=(name:string)=>asset("art/"+name+".png");
 const icon=(name:string)=><img src={art(name)} className="itemIcon" alt=""/>;
 
 const getPhoto=(r:Row)=>r.data.photo;
-const essentials=["wish","note","capsule","place","profile"];
+const directory=["note","place","profile","install"];
 const tabItems=[["home","今日",CalendarDays],["memory","相册",Picture],["diary","日记",BookOpen],["mood","心情",Smile],["all","手帐",NotebookTabs]] as const;
 export default function Journal(){
- const [rows,setRows]=useState<Row[]>([]),[me,setMe]=useState(""),[route,routeTo]=useState("home"),[draft,edit]=useState<Draft|null>(null),[quick,showQuick]=useState(false),[message,msg]=useState(""),[problem,fail]=useState(""),[query,search]=useState(""),[filter,filterBy]=useState("全部"),[when,whenSet]=useState(""),[today,setToday]=useState(""),[busy,setBusy]=useState(false);
+ const [rows,setRows]=useState<Row[]>([]),[me,setMe]=useState(""),[route,routeTo]=useState("home"),[draft,edit]=useState<Draft|null>(null),[message,msg]=useState(""),[problem,fail]=useState(""),[query,search]=useState(""),[filter,filterBy]=useState("全部"),[when,whenSet]=useState(""),[today,setToday]=useState(""),[busy,setBusy]=useState(false);
  const main=useRef<HTMLDivElement>(null),latest=useRef(0),mutating=useRef(false);
  const [page,id]=route.split("/"),row=rows.find(r=>r.id===id);
  const all=(k:string)=>rows.filter(r=>r.kind===k), mine=(k:string,ref?:string)=>rows.find(r=>r.kind===k&&r.owner===me&&(!ref||r.data.ref===ref)), name=(owner:string)=>all("profile").find(x=>x.owner===owner)?.data.title||(owner===me?"我":"另一半");
@@ -24,14 +24,49 @@ export default function Journal(){
  const recent=all("event").map(r=>({r,date:nextDate(r.data.date,r.data.repeat==="annual",today)})).sort((a,b)=>{const x=diff(a.date,today),y=diff(b.date,today);return (x<0?1e6-x:x)-(y<0?1e6-y:y)});
  const notice=(s:string)=>msg(s);
  async function refresh(){const seq=++latest.current;try{const res=await journalRead();if(!res.ok)throw Error(res.status===401?"请登录后打开这本手帐":"连接暂时中断，请重试");const out=await res.json() as {me:string;rows:Row[]};if(seq===latest.current){setRows(out.rows);setMe(out.me);fail("")}}catch(e){if(seq===latest.current)fail(e instanceof Error?e.message:"读取失败")}}
- useEffect(()=>{const sync=()=>{const dest=decodeURIComponent(location.hash.slice(1))||"home";if(dest==="blind")history.replaceState(null,"","#wish");routeTo(dest==="blind"?"wish":dest);edit(null);showQuick(false);search("");filterBy("全部");whenSet("");main.current?.scrollTo(0,0)};sync();setToday(day());void refresh();window.addEventListener("hashchange",sync);const timer=setInterval(()=>{if(document.visibilityState==="visible"){setToday(day());void refresh()}},20000);
- const focus=()=>{setToday(day());void refresh()};window.addEventListener("focus",focus);return()=>{clearInterval(timer);window.removeEventListener("focus",focus);window.removeEventListener("hashchange",sync)}},[]);
+ function syncRoute(){
+   const dest=decodeURIComponent(location.hash.slice(1))||"home";
+   if(dest==="blind")history.replaceState(null,"","#wish");
+   routeTo(dest==="blind"?"wish":dest);
+   edit(null);
+   const view=history.state?.journalView;
+   search(view?.query||"");
+   filterBy(view?.filter||"全部");
+   whenSet(view?.when||"");
+   requestAnimationFrame(()=>main.current?.scrollTo(0,view?.scroll||0));
+ }
+ useEffect(()=>{
+   syncRoute();
+   const load=()=>{setToday(day());void refresh()};
+   load();
+   window.addEventListener("hashchange",syncRoute);
+   window.addEventListener("focus",load);
+   const timer=setInterval(()=>{if(document.visibilityState==="visible")load()},20000);
+   return()=>{
+     clearInterval(timer);
+     window.removeEventListener("focus",load);
+     window.removeEventListener("hashchange",syncRoute);
+   };
+ },[]);
  useEffect(()=>{if(!message)return;const timer=setTimeout(()=>msg(""),3300);return()=>clearTimeout(timer)},[message]);
- useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!mutating.current){edit(null);showQuick(false)}};document.addEventListener("keydown",esc);return()=>document.removeEventListener("keydown",esc)},[]);
- function go(to:string){location.hash=encodeURI(to);showQuick(false)}
- function openForm(k:string,r?:Row,defaults?:Data,after?:string){showQuick(false);if(!me){notice(problem||"正在连接手帐，请稍后再试");return}
+ useEffect(()=>{const esc=(e:KeyboardEvent)=>{if(e.key==="Escape"&&!mutating.current)edit(null)};document.addEventListener("keydown",esc);return()=>document.removeEventListener("keydown",esc)},[]);
+ const topLevel=tabItems.some(([key])=>key===route);
+ function go(to:string){
+   if(to===route){main.current?.scrollTo(0,0);return;}
+   const journalView={query,filter,when,scroll:main.current?.scrollTop||0};
+   history.replaceState({...history.state,journalView},"");
+   history.pushState({journalParent:route},"","#"+encodeURI(to));
+   syncRoute();
+ }
+ function back(){
+   if(history.state?.journalParent){history.back();return;}
+   // A saved link opened directly has no previous screen in this journal.
+   history.replaceState(null,"","#"+(id?page:page==="timeline"?"home":"all"));
+   syncRoute();
+ }
+ function openForm(k:string,r?:Row,defaults?:Data,after?:string){if(!me){notice(problem||"正在连接手帐，请稍后再试");return}
  if(k==="diary"&&!r){const marked=all("mood").find(x=>x.owner===me&&x.data.date===(defaults?.date||day()));if(marked)defaults={...defaults,mood:marked.data.mood,visibility:marked.data.visibility||"shared"}}
- if(k==="start")r=start;if(k==="profile"||k==="nickname")r=mine("profile");if(k==="mood"&&!r)r=all("mood").find(a=>a.owner===me&&a.data.date===(defaults?.date||day()));edit({kind:k,row:r,defaults,after})}
+ if(k==="start")r=start;if(k==="profile")r=mine("profile");if(k==="mood"&&!r)r=all("mood").find(a=>a.owner===me&&a.data.date===(defaults?.date||day()));edit({kind:k,row:r,defaults,after})}
  async function write(kind:string,data:Data,r?:Row,image="",rid?:string){if(mutating.current)throw Error("正在保存");mutating.current=true;setBusy(true);try{
  const res=await journalWrite({kind,id:r?.id||rid||crypto.randomUUID(),rev:r?.rev||0,data,image});const o=await res.json() as {id:string;error?:string};if(!res.ok){if(res.status===409)await refresh();throw Error(o.error||"保存失败")}await refresh();return o.id as string
  }finally{mutating.current=false;setBusy(false)}}
@@ -65,12 +100,30 @@ export default function Journal(){
  const moodsToday=all("mood").filter(r=>r.data.date===today);
  function head(text:string,aside?:React.ReactNode){return <div className="sectionHead"><h2>{text}</h2>{aside}</div>}
  const textLink=(label:string,f:()=>void)=><button className="textlink" onClick={f}>{label}<ChevronRight size={13}/></button>;
- function books(){return <div className="books">{shelf.map(b=><button className={"book "+b.art} key={b.kind} onClick={()=>go(b.kind)} style={{backgroundImage:"url("+asset("art/cover-"+b.art+".jpg")+")"}}><div className="bookType">{b.en}</div><strong>{b.kind==="diary"?bookName:b.name}</strong><span>{all(b.kind).length} {b.unit}</span></button>)}</div>}
+ function books(){return <div className="books">{shelf.map(b=><button className={"book "+b.art} key={b.kind} onClick={()=>go(b.kind)} style={{backgroundImage:"url("+asset("art/cover-"+b.art+".jpg")+")"}}><div className="bookType">{b.en}</div><strong>{b.name}</strong><span>{all(b.kind).length} {b.unit}</span></button>)}</div>}
  const diffLabel=(n:number)=>n===0?"就在今天":n>0?"还有":"已经";
  function eventBar(r:Row,d:string){const n=diff(d,today);return <button className={"eventBar "+(n<0?"past":"")} onClick={()=>go("event/"+r.id)} key={r.id}><span>{r.data.title} <small>{diffLabel(n)}</small></span><b>{Math.abs(n)}</b><em>天</em></button>}
- function hero(){const digits=String(start?elapsed:today.slice(8)||"··").split("");return <button className="hero" onClick={()=>start?go("timeline"):openForm("start")}><span className="dateTab"><i/> {today?fmt(today):"今日"} <i/></span><span className="heroBody"><span className="heroCopy"><small><i className="tinyHeart">♥</i> {start?"恋爱纪念":"今日手帐"}</small><strong>{start?"我们在一起":"两个人的日历"}</strong><span>{start?"始于 "+fmt(start.data.date):"＋ 设置恋爱起点"}</span></span><span className="flipGroup">{digits.map((n,i)=><i className="flip" key={i}>{n}</i>)}<em>{start?"天":"日"}</em></span></span></button>}
- function moodsModule(){return <>{head("今天的心情",textLink("心情手记",()=>go("mood")))}<div className="moodDuo">{[me,partner].map((u,i)=>{const m=u?moodsToday.find(r=>r.owner===u):undefined;return <button className={"moodTile tint"+i} key={i} onClick={()=>m?(i?go("mood/"+m.id):openForm("mood",m)):i?go("mood"):openForm("mood")}><span className="moodFace">{m&&/^\p{Extended_Pictographic}/u.test(m.data.mood)?Array.from(m.data.mood)[0]:i?"☾":"☀"}</span><span><b>{i?(partner?name(partner):"另一半"):name(me)}</b><small>{m?.data.mood|| (i?"等待分享":"记下心情")}</small>{m&&<small>{m.data.time||recordTime(m)}</small>}</span></button>})}</div></>}
- function home(){return <>{hero()}<div className="homeGrid"><div>{head("我们的手帐")}{books()}{head("纪念日倒计时",textLink("添加",()=>openForm("event")))}{recent.length?recent.slice(0,3).map(x=>eventBar(x.r,x.date)):<button className="emptyEvent" onClick={()=>openForm("event")}>{icon("calendar")}<span><b>下一个特别的日子</b><small>记下生日、周年或下次见面</small></span><strong>＋</strong></button>}</div><div>{moodsModule()}{head("两人生活")}{["wish","note","capsule"].map(k=>navRow(k))}</div></div></>}
+ function hero(){const digits=String(start?elapsed:today.slice(8)||"··").split("");return <button className="hero" aria-label={start?"修改恋爱起点":"设置恋爱起点"} onClick={()=>openForm("start")}><span className="dateTab"><i/> {today?fmt(today):"今日"} <i/></span><span className="heroBody"><span className="heroCopy"><small><i className="tinyHeart">♥</i> {start?"恋爱纪念":"今日手帐"}</small><strong>{start?"我们在一起":"两个人的日历"}</strong><span>{start?"始于 "+fmt(start.data.date):"＋ 设置恋爱起点"}</span></span><span className="flipGroup">{digits.map((n,i)=><i className="flip" key={i}>{n}</i>)}<em>{start?"天":"日"}</em></span></span></button>}
+ function moodsModule(){
+   return <>{head("今天的心情")}<div className="moodDuo">{[me,partner].map((u,i)=>{
+     const mood=u?moodsToday.find(r=>r.owner===u):undefined;
+     const label=mood?.data.mood||"还没记录";
+     const emoji=label.match(/^\p{Extended_Pictographic}\S*\s+/u)?.[0];
+     return <div className={"moodTile tint"+i} key={i}>
+       <span className="moodFace">{emoji?.trim()||(i?"☾":"☀")}</span>
+       <span><b>{u?name(u):"另一半"}</b><small>{label.slice(emoji?.length||0)}</small>
+         {mood&&<small>{mood.data.time||recordTime(mood)}</small>}
+       </span>
+     </div>;
+   })}</div></>;
+ }
+ function home(){
+   const upcoming=recent.filter(item=>item.date>=today).slice(0,3);
+   return <>{hero()}{moodsModule()}
+     {upcoming.length>0&&<>{head("纪念日倒计时")}{upcoming.map(({r,date})=>eventBar(r,date))}</>}
+     {timeline()}
+   </>;
+ }
  const empty=(title:string,desc:string,k?:string)=><div className="empty">{icon(sections[page]?.[1]||"calendar")}<h3>{title}</h3><p>{desc}</p>{k&&<button className="primary" onClick={()=>openForm(k)}>{sections[page]?.[2]||"写下第一条"}</button>}</div>;
  function byline(r:Row){
    const signed=r.kind==="diary"||r.kind==="mood";
@@ -80,8 +133,23 @@ export default function Journal(){
      {r.data.visibility==="private"&&<span> · 仅自己可见</span>}
    </small>;
  }
- function card(r:Row){return <button className={"entry "+r.kind} key={r.id} onClick={()=>go(r.kind+"/"+r.id)}>{r.data.photo&&<img className="thumb" alt="" src={getPhoto(r)}/>}<span>{byline(r)}<b>{r.data.title||r.data.mood||r.data.text||(r.kind==="memory"?"相册照片":sections[r.kind]?.[0])}</b><em>{[r.data.tag,r.data.care,r.data.title||r.data.mood?r.data.text:""].filter(Boolean).join(" · ")}</em></span><ChevronRight size={16}/></button>}
- function timeline(){const xs=rows.filter(r=>["memory","mood","event","diary"].includes(r.kind));return <>{head("恋爱时间线",textLink("设置起点",()=>openForm("start")))}{start&&<p className="strip">从 {fmt(start.data.date)} 开始，今天是第 {elapsed} 天。</p>}<div className="actions"><button className="soft" onClick={()=>{if(!xs.length){notice("写下第一条记录，就能随机回看了");return}const r=xs[Math.floor(Math.random()*xs.length)];go(r.kind+"/"+r.id)}}><Shuffle size={15}/> 随机翻一天</button></div>{xs.sort((a,b)=>stamp(b).localeCompare(stamp(a))).map(r=><div key={r.id} className="timelineItem">{start&&<small>第 {diff(r.data.date,start.data.date)+1} 天</small>}{card(r)}</div>)}{!xs.length&&empty("从第一页开始","写一篇日记，或添加一段回忆。","diary")}</>}
+ function card(r:Row){return <button className={"entry "+r.kind} key={r.id} onClick={()=>go(r.kind+"/"+r.id)}>{r.data.photo&&<img loading="lazy" className="thumb" alt="" src={getPhoto(r)}/>}<span>{byline(r)}<b>{r.data.title||r.data.mood||r.data.text||(r.kind==="memory"?"相册照片":sections[r.kind]?.[0])}</b><em>{[r.data.tag,r.data.care,r.data.title||r.data.mood?r.data.text:""].filter(Boolean).join(" · ")}</em></span><ChevronRight size={16}/></button>}
+ function timeline(){
+   const entries=rows.filter(r=>["memory","mood","event","diary"].includes(r.kind))
+     .filter(r=>page!=="home"||r.data.visibility!=="private")
+     .filter(r=>page!=="home"||r.data.date<today||r.kind==="diary"||r.kind==="memory")
+     .sort((a,b)=>stamp(b).localeCompare(stamp(a)));
+   function shuffle(){
+     const r=entries[Math.floor(Math.random()*entries.length)];
+     go(r.kind+"/"+r.id);
+   }
+   return <>{head("恋爱时间线",entries.length>1&&<button className="textlink" onClick={shuffle}><Shuffle size={15}/> 随机翻一天</button>)}
+     {entries.map((r,index)=><div key={r.id} className="timelineItem">
+       {start&&r.data.date>=start.data.date&&r.data.date!==entries[index-1]?.data.date&&<small>第 {diff(r.data.date,start.data.date)+1} 天</small>}{card(r)}
+     </div>)}
+     {!entries.length&&<p className="strip">共享的日记和照片会按日期留在这里。</p>}
+   </>;
+ }
  function likesForWish(r:Row){return all("like").filter(l=>l.data.ref===r.id && l.data.active==="1");}
  function wishCard(r:Row){
    const likes=likesForWish(r),on=likes.some(l=>l.owner===me);
@@ -94,15 +162,15 @@ export default function Journal(){
    const choice=choices[Math.floor(Math.random()*choices.length)];go("wish/"+choice.id);
  }
  function list(){
- if(page==="all")return <>{head("手帐目录")}{books()}{[...essentials,"mood","timeline","install"].map(k=>navRow(k))}<div className="actions"><button className="soft" onClick={signOut}>退出当前账号</button></div></>;
+ if(page==="all")return <>{books()}<div className="directory">{directory.map(k=>navRow(k,k==="profile"?"昵称与问答":undefined))}</div><div className="actions"><button className="soft" onClick={signOut}>退出当前账号</button></div></>;
  if(page==="timeline")return timeline();
- if(page==="install")return <>{head("手机全屏体验")}<div className="prose"><h3>iPhone</h3><p>在 Safari 打开本站，点「分享」→「添加到主屏幕」，开启「作为网页 App 打开」。从桌面图标进入即可独立显示。</p><h3>Android</h3><p>在 Chrome 菜单选择「安装应用」或「添加到主屏幕」。支持全屏的浏览器也可以点下方按钮。</p><button className="primary" onClick={async()=>{try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else notice("请从主屏幕图标进入全屏体验")}catch{notice("当前浏览器请使用添加到主屏幕")}}}><Maximize size={16}/> 进入全屏</button></div></>;
- if(page==="profile")return <>{head("两人说明书",textLink("编辑我的一页",()=>openForm("profile")))}{[me,partner].map((u,i)=>{
+ if(page==="install")return <div className="prose"><h3>iPhone</h3><p>在 Safari 打开本站，点「分享」→「添加到主屏幕」，开启「作为网页 App 打开」。从桌面图标进入即可独立显示。</p><h3>Android</h3><p>在 Chrome 菜单选择「安装应用」或「添加到主屏幕」。支持全屏的浏览器也可以点下方按钮。</p><button className="primary" onClick={async()=>{try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else notice("请从主屏幕图标进入全屏体验")}catch{notice("当前浏览器请使用添加到主屏幕")}}}><Maximize size={16}/> 进入全屏</button></div>;
+ if(page==="profile")return <>{[me,partner].map((u,i)=>{
    const profile=all("profile").find(r=>r.owner===u);
    const questions=profileQuestions(profile?.data);
-   return <article className="profilePage" key={i}><h3>{profile?.data.title||(i?"另一半":"我的一页")}</h3>
+   return <article className="profilePage" key={i}><div className="profileHeading"><h3>{profile?.data.title||(i?"另一半":"我的一页")}</h3>{!i&&textLink("编辑我的一页",()=>openForm("profile"))}</div>
      {questions.length?questions.map(item=><p key={item.id}><small>{item.prompt}</small>{item.answer||"还没填写"}</p>)
-       :<p>{i?"对方还没有添加问答。":"点「编辑我的一页」，写下你想让对方了解的问题和答案。"}</p>}
+       :<p>{i?"对方还没有添加问答。":"可以在这里设置昵称，写下想让对方了解的事。"}</p>}
    </article>;
  })}</>;
  const sub=sections[page];if(!sub)return null;
@@ -112,8 +180,7 @@ export default function Journal(){
  if(filter==="已收藏")xs=xs.filter(r=>mine("star",r.id)?.data.active==="1");
  if(["待完成","已完成"].includes(filter))xs=xs.filter(r=>all("memory").some(m=>m.data.wish===r.id)===(filter==="已完成"));
  if(["diary","memory","mood"].includes(page))xs.sort((a,b)=>stamp(b).localeCompare(stamp(a)));
- return <>{head(page==="diary"?bookName:sub[0],all(page).length?textLink(sub[2],()=>openForm(page)):undefined)}
- {["diary","mood"].includes(page)&&<button className="signatureRow" disabled={!me} onClick={()=>openForm("nickname")}><Feather size={17}/><span>我的署名</span><strong>{mine("profile")?.data.title||"设置我的昵称"}</strong><ChevronRight size={15}/></button>}
+ return <>
  {page==="place"&&<Places autoLocate items={all("place")} open={id=>go("place/"+id)}/>}
  {all(page).length>0&&<div className="filters"><input type="search" aria-label="搜索记录" placeholder="搜索记录" value={query} onChange={e=>search(e.target.value)}/>{["diary","mood","memory"].includes(page)&&<input type="date" aria-label="按日期筛选" value={when} onChange={e=>whenSet(e.target.value)}/>}</div>}
  {["wish","note","diary"].includes(page)&&all(page).length>0&&<div className="chips">{(page==="wish"?["全部","待完成","已完成"]:page==="note"?["全部","已收藏"]:["全部","我写的"]).map(f=><button key={f} className={filter===f?"selected":""} onClick={()=>filterBy(f)}>{f}</button>)}</div>}
@@ -137,11 +204,15 @@ export default function Journal(){
  </article></>
  }
  const title=page==="diary"?bookName:id?(sections[page]?.[0]||"手帐"):page==="home"?"两人历":sections[page]?.[0]||"手帐";
- const quickItems=[["diary","写日记",Feather],["mood","记心情",Smile],["memory","存回忆",Camera],["event","添纪念日",CalendarDays]] as const;
- return <PhoneViewport><div className="app"><header className="top"><div className="toolbar"><button aria-label={page==="home"?"打开目录":"返回"} onClick={()=>go(page==="home"?"all":id?page:"home")}>{page==="home"?<Menu/>:<ChevronLeft/>}</button><h1>{title}</h1><button aria-label="新建记录" onClick={()=>showQuick(!quick)}><Plus/></button></div></header>
+ const activeTab=page==="timeline"?"home":tabItems.some(([key])=>key===page)?page:"all";
+ const createLabel=!id&&page!=="profile"&&all(page).length>0?sections[page]?.[2]:"";
+ return <PhoneViewport><div className="app"><header className="top"><div className="toolbar journalToolbar">
+   {!topLevel&&<button aria-label="返回" onClick={back}><ChevronLeft/></button>}
+   <h1>{title}</h1>
+   {createLabel&&<button className="createRecord" aria-label={createLabel} onClick={()=>openForm(page)}><Plus/></button>}
+ </div></header>
  <div className="clipboard"><img className="clip" alt="" src={art("clip")}/><main ref={main}><div className="paperContent">{problem&&<div className="error" role="status">{problem} <button onClick={refresh}>重试</button></div>}{page==="home"?home():id?(row?detail(row):<p className="strip">{me?"此记录不可用":"正在翻开手帐…"}</p>):list()}</div></main>
- <nav>{tabItems.map(([k,t,I])=><button key={k} className={(page===k||(k==="all"&&!["home","diary","mood","memory"].includes(page)))?"active":""} onClick={()=>go(k)}><I size={24}/><span>{t}</span></button>)}</nav></div>
- {quick&&<div className="veil" onClick={()=>showQuick(false)}><section className="popup" role="dialog" aria-modal="true" aria-label="新建记录" onClick={e=>e.stopPropagation()}><div className="sectionHead"><h2>记下今天</h2><button aria-label="关闭" onClick={()=>showQuick(false)}><X size={20}/></button></div><div className="quickGrid">{quickItems.map(([k,t,I])=><button key={k} onClick={()=>openForm(k,undefined,undefined,k+"/NEW")}><I/>{t}</button>)}</div></section></div>}
- {draft&&<Editor key={draft.kind+(draft.row?.id||"")} draft={draft} rows={rows} saveAlbum={saveAlbum} close={()=>{if(!mutating.current)edit(null)}} save={async(data,img)=>{let prev=draft.row;if(draft.kind==="mood")prev=all("mood").find(r=>r.owner===me&&r.data.date===data.date);const saved=draft.kind==="nickname"?await write("profile",{...prev?.data,title:data.title.trim()},prev):await write(draft.kind,data,prev,img);edit(null);if(draft.after)go(draft.after.replace("NEW",saved));notice(draft.kind==="nickname"?"昵称已更新":"已保存到手帐")}}/>}
+ <nav>{tabItems.map(([k,t,I])=><button key={k} className={activeTab===k?"active":""} aria-current={activeTab===k?"page":undefined} onClick={()=>go(k)}><I size={24}/><span>{t}</span></button>)}</nav></div>
+ {draft&&<Editor key={draft.kind+(draft.row?.id||"")} draft={draft} rows={rows} saveAlbum={saveAlbum} close={()=>{if(!mutating.current)edit(null)}} save={async(data,img)=>{let prev=draft.row;if(draft.kind==="mood")prev=all("mood").find(r=>r.owner===me&&r.data.date===data.date);const saved=await write(draft.kind,data,prev,img);edit(null);if(draft.after)go(draft.after.replace("NEW",saved));notice("已保存到手帐")}}/>}
  {message&&<div role="status" className="toast">{message}</div>}</div></PhoneViewport>
 }

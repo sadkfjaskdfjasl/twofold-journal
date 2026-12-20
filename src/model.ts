@@ -19,11 +19,11 @@ export function nextDate(date:string,annual:boolean,today:string){
  return date;
 }
 export const shelf=[
- {kind:"memory",name:"双人相册",en:"OUR ALBUM",art:"album",unit:"段回忆"},
- {kind:"diary",name:"日记本",en:"DEAR DIARY",art:"diary",unit:"篇日记"},
- {kind:"event",name:"纪念日",en:"SPECIAL DAYS",art:"event",unit:"个日子"}
+ {kind:"wish",name:"心愿",en:"WISHES",art:"album",unit:"个心愿"},
+ {kind:"event",name:"纪念日",en:"SPECIAL DAYS",art:"diary",unit:"个日子"},
+ {kind:"capsule",name:"时间胶囊",en:"TIME CAPSULE",art:"event",unit:"枚胶囊"}
 ];
-export const sections:Record<string,[string,string,string]>={home:["两人历","calendar",""],memory:["双人相册","album","添加照片或回忆"],diary:["日记本","diary","写日记"],event:["纪念日","heart","添加纪念日"],mood:["心情手记","star","记心情"],wish:["我们的下次","star","添加心愿"],note:["冰箱贴留言","note","贴张纸条"],capsule:["时间胶囊","capsule","封存胶囊"],place:["我们的地图","map","标记地点"],profile:["两人说明书","profile","编辑我的一页"],all:["手帐目录","diary",""],timeline:["恋爱时间线","calendar",""],install:["全屏体验","calendar",""]};
+export const sections:Record<string,[string,string,string]>={home:["两人历","calendar",""],memory:["双人相册","album","添加照片或回忆"],diary:["日记本","diary","写日记"],event:["纪念日","heart","添加纪念日"],mood:["心情手记","star","记心情"],wish:["心愿","star","添加心愿"],note:["冰箱贴留言","note","贴张纸条"],capsule:["时间胶囊","capsule","封存胶囊"],place:["我们的地图","map","标记地点"],profile:["两人说明书","profile","编辑我的一页"],all:["手帐","diary",""],timeline:["恋爱时间线","calendar",""],install:["全屏体验","calendar",""]};
 export const moods=["😊 开心","😌 平静","🥰 甜蜜","🥱 有点累","🥺 委屈","🤩 期待"];
 export async function imageData(file:File):Promise<string>{
  const url=URL.createObjectURL(file);

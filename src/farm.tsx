@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from "react";
 import {Heart, X, Pencil} from "lucide-react";
+import {Valley} from "./valley";
 import {asset,farmRequest} from "./network";
 import FarmMap,{type MapPanel} from "./farmMap";
 import {crops,seeds,orders,farmDay,goods,goodsName,unitPrice,feedYield,duration,shop,shopNotes,buildings,costOf,type Point,type Buildable,
@@ -19,7 +20,13 @@ function clock(ms:number){
 }
 
 
-export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
+type Couple={me:string;name:(id:string)=>string};
+export default function Farm(props:Couple){
+  const [travel,go]=useState(false);
+  if(travel)return <Valley close={()=>go(false)}/>;
+  return <Courtyard {...props} enter={()=>{sessionStorage.setItem("valley.nickname",props.name(props.me));go(true)}}/>;
+}
+function Courtyard({me,name,enter}:Couple&{enter:()=>void}){
   const [snapshot,setSnapshot]=useState<Snapshot>();
   const [panel,setPanel]=useState<MapPanel>(null);
   const [build,setBuild]=useState<Buildable|null>(null);
@@ -206,7 +213,7 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
   }
   return <section className="farm">
     {warning}
-    <FarmMap partner={partner} nickname={name(me==="member-1"?"member-2":"member-1")} onMove={p=>position.current=p} farm={farm} me={me} now={now} act={act} pending={pending} show={show} open={open}
+    <FarmMap enter={enter} partner={partner} nickname={name(me==="member-1"?"member-2":"member-1")} onMove={p=>position.current=p} farm={farm} me={me} now={now} act={act} pending={pending} show={show} open={open}
       build={build} clearBuild={()=>setBuild(null)} ready={ready}
       sow={indices=>{setFields(indices);open(indices[0])}}/>
     {panel!==null&&<div className="veil" onClick={()=>{if(!pending)open(null)}}>

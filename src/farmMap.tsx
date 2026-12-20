@@ -1,5 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent} from "react";
-import {RotateCw,Hammer, LocateFixed, ZoomIn, ZoomOut, X, Check, CircleHelp} from "lucide-react";
+import {Mountain,RotateCw,Hammer, LocateFixed, ZoomIn, ZoomOut, X, Check, CircleHelp} from "lucide-react";
 import {icon} from "./farmIcons";
 import type {View} from "./hollow/world";
 import {buildings,costOf,canPlace,crops,type FarmState,type FarmCommand,type Point,type Site,type Buildable} from "./farmModel";
@@ -10,6 +10,7 @@ type Task="plant"|"water"|"harvest";
 type Plan={site:Site;source:number};
 type Gesture={start:Point;camera:Point;id:number;source:number;moving:boolean;fields:number[];task?:Task;timer?:number};
 type Props={
+  enter:()=>void;
   partner?:Point;nickname:string;onMove:(p:Point)=>void;
   farm:FarmState;me:string;now:number;pending:boolean;ready:boolean;
   act:(action:FarmCommand,stay?:boolean)=>Promise<boolean>;
@@ -29,7 +30,7 @@ function leftTime(ms:number){
 }
 const groves=[[330,236],[410,215],[500,192],[606,207],[735,218],[793,250],[809,330],[802,410],[313,533],[305,667],[336,763],[425,820],[487,845],[688,834],[746,790],[801,721]];
 const stones=[[490,387],[504,399],[522,410],[540,422],[557,435],[541,449],[524,461],[507,474],[488,487],[471,498],[451,511],[576,448],[594,460],[609,472],[626,486],[643,498],[659,511]];
-export default function FarmMap({partner,nickname,onMove,farm,me,now,pending,act,open,sow,show,build,clearBuild,ready}:Props){
+export default function FarmMap({enter,partner,nickname,onMove,farm,me,now,pending,act,open,sow,show,build,clearBuild,ready}:Props){
   const area=useRef<HTMLDivElement>(null);
   const scene=useRef<View|null>(null);
   const [mode,display]=useState<"loading"|"flat"|"three">("loading");
@@ -293,7 +294,7 @@ export default function FarmMap({partner,nickname,onMove,farm,me,now,pending,act
       <button aria-label="确认摆放" disabled={!allowed||pending} onClick={confirm}><Check/></button>
     </div>:<div className="gameDock">
       <button onClick={()=>open("shop")}><Hammer size={21}/>建造</button>
-      <span>{mode==="three"?"点地走动 · 双指缩放旋转":"点草地走动 · 拖动地图"}<br/>长按建筑或菜地搬迁</span>
+      <button className="toValley" disabled={pending} onClick={enter}><Mountain size={22}/>去山谷</button>
       <button onClick={()=>{pan(player);scene.current?.focus(player);if(far)scene.current?.zoom(1/1.43);zoom(false)}}>{image(me==="member-2"?"girl":"boy")}找我</button>
     </div>}
   </div>;

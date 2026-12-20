@@ -1,0 +1,3 @@
+body { font-family:system-ui,"PingFang SC",sans-serif }
+#boot .lang-toggle, #boot .boot-lang, #boot [data-lang], #boot [data-pick-lang]{ display:none!important }
+.lang-pick{display:none!important}

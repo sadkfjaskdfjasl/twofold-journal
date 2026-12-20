@@ -1,5 +1,5 @@
 export const asset=(path:string)=>import.meta.env.BASE_URL+path;
-const endpoint = "https://oral-panda-d3gatd9ew08568b12-1554905393.ap-shanghai.app.tcloudbase.com/twofold";
+export const endpoint = "https://oral-panda-d3gatd9ew08568b12-1554905393.ap-shanghai.app.tcloudbase.com/twofold";
 const sessionKey="twofold.journal.session";
 export const session=()=>localStorage.getItem(sessionKey)||"";
 export function signOut(){localStorage.removeItem(sessionKey);window.dispatchEvent(new Event("journal-session"))}

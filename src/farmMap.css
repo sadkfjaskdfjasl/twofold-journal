@@ -1,0 +1,61 @@
+.clipboard:has(.farm) .clip{display:none}
+.clipboard:has(.farm) main{overflow:hidden}
+.paperContent:has(.farm){height:100%;padding:0}
+.farm,.farmViewport,.mapTouches{height:100%;width:100%}
+.farm>.error{position:absolute;z-index:5;top:50px;left:3%}
+.farmViewport{position:relative;isolation:isolate;overflow:hidden;background:#77ac4b url('/art/pasture.webp') center/cover;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.mapTouches{overflow:hidden;cursor:grab}
+.mapTouches:active{cursor:grabbing}
+.pasture{position:absolute;width:1120px;height:1120px;left:50%;top:50%;transform-origin:0 0;transition:transform .52s ease-out}
+.pasture:before{content:"";position:absolute;inset:-240px -165px;background:url('/art/pasture.webp') center/100% 100%}
+.pasture.panning{transition:none}
+.woodland,.mapSite,.farmer{position:absolute;transform:translate(-50%,-72%);padding:0;margin:0;display:block}
+.woodland{width:105px;pointer-events:none;filter:saturate(.88) hue-rotate(12deg)}
+.woodland:nth-child(3n){width:137px}
+.woodland:nth-child(2n){width:88px}
+.woodland .farmArt,.mapSite>.farmArt,.farmer .farmArt,.mapPig .farmArt,.mapCrop .farmArt{width:100%;height:auto;filter:drop-shadow(0 3px 2px #46450030)}
+.mapSite{touch-action:none;line-height:1;transition:filter .15s}
+.mapSite:active,.mapSite.brushed{filter:brightness(1.16) drop-shadow(0 0 4px #fff)}
+.mapSite.field{transform:translate(-50%,-50%);clip-path:polygon(50% -24%,100% 43%,100% 62%,50% 116%,0 62%,0 43%);height:71px}
+.mapSite.field>.farmArt{height:100%}
+.mapSite .mapTag,.gameDock>span,.mapConfirm span{display:flex;align-items:center;justify-content:center;color:#593712;font-weight:700;font-size:12px;background:#fff3cfee;border:1px solid #a56d2d;border-radius:20px;padding:4px 8px;white-space:nowrap;box-shadow:0 2px 2px #66431447;line-height:1.15}
+.mapTag{position:absolute;bottom:0;left:50%;transform:translate(-50%,15%);pointer-events:none}
+.mapTag .farmArt{width:16px;height:16px}
+.field .mapTag{bottom:10%;padding:2px 5px;font-size:11px}
+.field.plant .mapTag{bottom:50%;transform:translate(-50%,50%);color:#fff4cc;background:none;box-shadow:none;font-size:25px;border:0;text-shadow:0 1px 4px #542900}
+.mapSite.harvest .mapTag{background:#ffe578}
+.mapCrop{position:absolute;left:50%;top:-4%;width:43%;transform:translateX(-50%)}
+.mapPig{position:absolute;bottom:5%;right:-1%}
+.mapPig .farmArt{animation:pigBreath 3s infinite ease-in-out}
+.mapSite.pen .mapTag{bottom:-5%}
+.farmer{width:61px;pointer-events:none;transform:translate(-50%,-89%);transition:top .65s linear,left .65s linear}
+.farmer .farmArt{filter:drop-shadow(1px 4px 2px #58331054)}
+.farmer.walking .farmArt{animation:step .22s linear infinite;transform-origin:bottom center}
+@keyframes step{0%,100%{transform:rotate(-4deg)}50%{transform:translateY(-4px) rotate(5deg)}}
+.farmStats{z-index:2;pointer-events:none}
+.farmStats [data-site]{pointer-events:auto;cursor:grab}
+.movingBag{position:absolute;transform:translate(-50%,-50%);z-index:5;pointer-events:none}
+.movingBag .farmArt{width:55px;height:55px}
+.mapControls{position:absolute;right:9px;top:11%;display:grid;gap:9px}
+.mapControls button,.mapConfirm button,.gameDock button{display:flex;align-items:center;justify-content:center;border-radius:50%;height:39px;width:39px;color:#68411b;box-shadow:inset 0 1px #fff,0 2px 0 #86562d,0 3px 6px #55411b63;border:2px solid #b47c3e;background:linear-gradient(#fff8e2,#f3ce7a)}
+.mapControls button svg{width:19px}
+.gameDock,.mapConfirm{position:absolute;bottom:14px;left:3%;right:3%;display:flex;align-items:center;justify-content:space-between;gap:6px;pointer-events:none}
+.gameDock button,.mapConfirm button{pointer-events:auto;flex-shrink:0}
+.gameDock button{font-size:13px;font-weight:750;width:59px;height:59px;flex-direction:column;gap:3px;border-radius:16px}
+.gameDock>span,.mapConfirm span{border-radius:12px;line-height:1.5;padding:6px 10px;text-align:center;white-space:normal}
+.mapConfirm span{flex-direction:column;font-size:14px}
+.mapConfirm span small{font-weight:500}
+.mapConfirm button{background:linear-gradient(#ef9066,#b94c32);color:#fff;width:48px;height:48px}
+.mapConfirm button:last-child{background:linear-gradient(#95c647,#40822d)}
+.mapConfirm button:disabled{opacity:.7;filter:grayscale(.8)}
+.mapSite.preview{z-index:1500!important;filter:drop-shadow(0 0 7px #e80000) drop-shadow(0 0 3px red);opacity:.9}
+.mapSite.preview.valid{filter:drop-shadow(0 0 7px limegreen) drop-shadow(0 0 3px white)}
+.farmHelp{text-align:left}
+.farmHelp b{color:#61421e}
+.farmPanel .orderTicket{margin-bottom:12px}
+@media(prefers-reduced-motion:reduce){.farmer,.pasture{transition:none}.mapPig .farmArt,.farmer.walking .farmArt{animation:none}}
+
+.steppingStone{position:absolute;width:24px;height:13px;transform:rotate(12deg);border-radius:55% 45% 52% 42%;background:linear-gradient(30deg,#d5b78b,#ffefb7);box-shadow:0 2px #aa905b,inset 0 2px #fff1bc;pointer-events:none;opacity:.85}
+.steppingStone:nth-child(even){transform:rotate(-13deg) scale(.89)}
+.woodland{filter:hue-rotate(25deg) saturate(.7)}
+.mapSite.pen .mapTag{max-width:105px}

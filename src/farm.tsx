@@ -1,7 +1,8 @@
 import {useEffect,useRef,useState} from "react";
-import {Heart, LockKeyhole, Plus, X, BookOpen, PackageOpen, Pencil} from "lucide-react";
+import {Heart, X, Pencil} from "lucide-react";
 import {asset,farmRequest} from "./network";
-import {crops,prices,seeds,orders,farmDay,goods,goodsName,salePrice,duration,
+import FarmMap,{type MapPanel} from "./farmMap";
+import {crops,seeds,orders,farmDay,goods,goodsName,unitPrice,feedYield,duration,shop,shopNotes,buildings,costOf,type Buildable,
   type FarmCommand,type Snapshot,type Goods} from "./farmModel";
 import "./farm.css";
 
@@ -16,11 +17,13 @@ function clock(ms:number){
   const pad=(n:number)=>String(n).padStart(2,"0");
   return (seconds>=3600?Math.floor(seconds/3600)+":":"")+pad(Math.floor(seconds/60)%60)+":"+pad(seconds%60);
 }
-type Panel="pig"|"stock"|"log"|number|null;
+
 
 export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
   const [snapshot,setSnapshot]=useState<Snapshot>();
-  const [panel,setPanel]=useState<Panel>(null);
+  const [panel,setPanel]=useState<MapPanel>(null);
+  const [build,setBuild]=useState<Buildable|null>(null);
+  const [fields,setFields]=useState<number[]>([]);
   const [rename,setRename]=useState(false);
   const [pending,setPending]=useState(false);
   const [error,setError]=useState("");
@@ -30,7 +33,7 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
   const busy=useRef(false);
   const version=useRef(-1);
 
-  function open(value:Panel){show("");setPanel(value)}
+  function open(value:MapPanel){show("");setPanel(value);setRename(false)}
   function apply(data:Snapshot){
     if(data.rev<version.current)return;
     version.current=data.rev;
@@ -72,7 +75,7 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
   },[]);
 
   async function act(command:FarmCommand,stay=false){
-    if(busy.current||!snapshot)return;
+    if(busy.current||!snapshot)return false;
     busy.current=true;setPending(true);show("");
     let reload=false;
     try{
@@ -82,15 +85,17 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
         reload=response.status===409;
         if(reload)open(null);
         show(result.error||"保存失败，请重试");
-        return;
+        return false;
       }
       apply(result);
       if(!stay)open(null);
       setRename(false);
       show(result.message);
+      return true;
     }catch{
       reload=true;
       show("连接中断，正在核对进度");
+      return false;
     }finally{
       busy.current=false;setPending(false);
       if(reload)void load();
@@ -107,41 +112,16 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
   const pets=Object.values(pig.pets).filter(d=>d===farmDay(now)).length;
   const pigLevel=1+Math.floor(pig.meals/5);
   const pigStatus=!pig.ready?"喂食":pig.ready<=now?"收松露":"找松露 "+clock(pig.ready-now);
-  const titles={pig:"小猪窝",stock:"仓库与加工",log:"农场日记"};
+  const titles={shop:"建造与开垦",order:"小镇订单",help:"农场玩法",pig:"小猪窝",stock:"仓库与加工",log:"农场日记"};
 
-  function tapPlot(index:number){
-    const plant=plots[index];
-    if(plant&&plant.ready<=now)void act({type:"harvest",index});
-    else open(index);
-  }
-  function plot(index:number){
-    const plant=plots[index];
-    const locked=index>=plots.length;
-    const ripe=plant&&plant.ready<=now;
-    const watered=plant?.watered.includes(me);
-    const label=locked?"开垦":!plant?"播种":ripe?"收获":watered?"生长中":"浇水";
-    const title=plant?crops[plant.crop].name:"";
-    return <button key={index} className={"plot"+(locked?" locked":"")+(ripe?" ripe":"")} disabled={pending}
-      aria-label={"第"+(index+1)+"块地 "+title+label} onClick={()=>tapPlot(index)}>
-      {locked?<><LockKeyhole size={20}/><span>{art("coin")}{prices[index]}</span></>
-        :!plant?<><Plus size={23}/><span>播种</span></>
-        :<>{art(ripe?plant.crop:"sprout")}<span>{ripe?"收获":<>{!watered&&art("water")}{clock(plant.ready-now)}</>}</span></>}
-    </button>;
-  }
   function plotMenu(index:number){
     const plant=plots[index];
-    if(index>=plots.length){
-      const cost=prices[index];
-      return <><p>花 {cost} 金币开垦第 {index+1} 块菜地，之后就能永久使用。</p>
-        <button className="farmAction" disabled={pending||farm.coins<cost||index!==plots.length} onClick={()=>act({type:"expand",index})}>
-          {index!==plots.length?"请先开垦第 "+(plots.length+1)+" 块地":farm.coins<cost?"还差 "+(cost-farm.coins)+" 金币":"确认开垦"}
-        </button></>;
-    }
-    if(!plant)return <><p>每块地收两份，两人都浇过水可以收三份。</p>
+    const count=fields.length||1;
+    if(!plant)return <><p>选中 {count} 块地 · 每块地收两份，双人浇水多收一份。</p>
       <div className="seedChoices">{seeds.map(crop=>{
         const seed=crops[crop];
-        return <button key={crop} disabled={pending||seed.cost>farm.coins} onClick={()=>act({type:"plant",index,crop})}>
-          {art(crop)}<b>{seed.name}</b><small>{duration(seed.seconds)} · {seed.cost?seed.cost+" 金币":"免费"}</small>
+        return <button key={crop} disabled={pending||seed.cost*count>farm.coins} onClick={()=>act({type:"sweep",indices:fields,task:"plant",crop})}>
+          {art(crop)}<b>{seed.name}</b><small>{duration(seed.seconds)} · {seed.cost?seed.cost*count+" 金币":"免费"}</small>
         </button>;
       })}</div></>;
     const ripe=plant.ready<=now;
@@ -179,8 +159,8 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
     return <><p>每次消耗一份库存。饲料用来喂小猪，金币能买种子和开垦菜地。</p>
       {goods.map(item=><div className="stockRow" key={item}>
         {product(item)}<b>{goodsName(item)} ×{stock[item]}</b>
-        {item!=="truffle"&&<button disabled={pending||!stock[item]} onClick={()=>act({type:"mill",crop:item},true)}>制饲料 +{crops[item].feed}</button>}
-        <button disabled={pending||!stock[item]} onClick={()=>act({type:"sell",item},true)}>卖 {salePrice(item)} 金币</button>
+        {item!=="truffle"&&<button disabled={pending||!stock[item]} onClick={()=>act({type:"mill",crop:item},true)}>制饲料 +{feedYield(farm,item)}</button>}
+        <button disabled={pending||!stock[item]} onClick={()=>act({type:"sell",item},true)}>卖 {unitPrice(farm,item)} 金币</button>
       </div>)}
       <p>现有 {farm.coins} 金币 · {farm.feed} 袋饲料</p>
     </>;
@@ -189,34 +169,43 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
     return <><p>农场等级 {Math.floor(farm.xp/20)+1} · 经验 {farm.xp%20}/20<br/>每次升级奖励 10 金币和 1 袋饲料。</p>{farm.log.length===0&&<p>收下地里的胡萝卜，留下第一条农场日记吧。</p>}
       {farm.log.map((entry,i)=><p className="farmLog" key={i}><time>{new Date(entry.at+28800000).toISOString().slice(5,16).replace("T"," ")}</time><b>{name(entry.who)}</b>{entry.message}</p>)}</>;
   }
-  return <section className="farm">
-    {warning}
-    <div className="meadow">
-      <div className="farmStats">
-        <span title="每 20 点经验升一级">Lv.{Math.floor(farm.xp/20)+1} <progress max={20} value={farm.xp%20}/></span>
-        <span aria-label={farm.coins+" 金币"}>{art("coin")}{farm.coins}</span>
-        <span aria-label={farm.feed+" 袋饲料"}>{art("feed")}{farm.feed}</span>
-      </div>
-      <button className="pigSpot" onClick={()=>{setRename(false);open("pig")}} aria-label={"照顾小猪"+pig.name}>
-        <span style={{width:Math.min(46,35+pigLevel*2)+"%"}}>{art("pig")}</span>
-        <strong>{pig.name}<small>{pigStatus}</small></strong>
-      </button>
-      <div className="farmPlots">{prices.map((_,index)=>plot(index))}</div>
-    </div>
-    <div className="farmTools">
-      <button onClick={()=>open("stock")}><PackageOpen size={19}/>仓库与加工</button>
-      <button onClick={()=>open("log")}><BookOpen size={18}/>农场日记</button>
-    </div>
+  function panelView(){
+    if(typeof panel==="number")return plotMenu(panel);
+    if(panel==="pig")return pigMenu();
+    if(panel==="stock")return warehouse();
+    if(panel==="log")return logList();
+    if(panel==="shop")return <>
+      <p>选好后点地图上的空地，绿色表示可以建造。</p>
+      <div className="seedChoices">{shop.map(kind=>{
+        const cost=costOf(farm,kind);
+        return <button key={kind} disabled={cost===undefined||cost>farm.coins} onClick={()=>{setBuild(kind);open(null)}}>
+          {art(kind)}<b>{buildings[kind].name} · {cost===undefined?"已建满":cost+" 金币"}</b><small>{shopNotes[kind]}</small>
+        </button>;
+      })}</div><p>现有 {farm.coins} 金币 · 已开垦 {farm.plots.length}/12 块地</p></>;
+    if(panel==="help")return <div className="farmHelp">
+      <p><b>逛农场</b>　点草地让小农夫走过去，拖动画面四处看看。点右侧缩放按钮可以看到更多地方。</p>
+      <p><b>建造和搬家</b>　点「建造」选择新设施，长按现有建筑、果树或菜地可以搬迁。点空地选址，再点绿色对勾。移动免费，作物继续生长。</p>
+      <p><b>种菜</b>　手指划过多块空地可一起播种。划过幼苗浇水，划过成熟作物收获。你们都浇过的菜地会多收一份。</p>
+      <p><b>养猪</b>　点猪舍照顾小猪，也可以把上方的饲料拖给它。它吃饱后会找松露。每天一起摸摸它能领额外金币。</p>
+      <p><b>经营</b>　红色仓库能加工饲料或卖货，邮箱可交订单。点农舍看两人的农场日记和等级。点苹果树摘果子赚金币。</p>
+    </div>;
+    return (
     <div className="orderTicket">
       <div><h3>{order.title}的订单</h3><span>{art("coin")}+{order.reward} · 经验 +5</span></div>
       <div><div className="orderItems">{needs.map(([key,n])=><span key={key} className={stock[key]>=n?"enough":""}>{product(key)}{goodsName(key)} {stock[key]}/{n}</span>)}</div>
       <button className="farmAction" disabled={!ready||pending} onClick={()=>act({type:"deliver"})}>{ready?"交付":"备货中"}</button></div>
     </div>
-    {farm.log.length?<p className="lastFarmAction">{name(farm.log[0].who)}{farm.log[0].message}</p>:<p className="lastFarmAction">点成熟的菜收获，点空地播种，点小猪喂食。</p>}
+    );
+  }
+  return <section className="farm">
+    {warning}
+    <FarmMap farm={farm} me={me} now={now} act={act} pending={pending} show={show} open={open}
+      build={build} clearBuild={()=>setBuild(null)} ready={ready}
+      sow={indices=>{setFields(indices);open(indices[0])}}/>
     {panel!==null&&<div className="veil" onClick={()=>{if(!pending)open(null)}}>
       <section className="sheet farmSheet" role="dialog" aria-modal="true" onClick={e=>e.stopPropagation()}>
         <header><strong>{typeof panel==="number"?"第 "+(panel+1)+" 块菜地":titles[panel]}</strong><button aria-label="关闭" disabled={pending} onClick={()=>open(null)}><X size={19}/></button></header>
-        <div className="farmPanel">{(feedback||pending)&&<div className="panelFeedback" role="status">{pending?"正在保存…":feedback}</div>}{typeof panel==="number"?plotMenu(panel):panel==="pig"?pigMenu():panel==="stock"?warehouse():logList()}</div>
+        <div className="farmPanel">{(feedback||pending)&&<div className="panelFeedback" role="status">{pending?"正在保存…":feedback}</div>}{panelView()}</div>
       </section>
     </div>}
     {panel===null&&(feedback||pending)&&<div className="toast farmToast" role="status">{pending?"正在保存…":feedback}</div>}

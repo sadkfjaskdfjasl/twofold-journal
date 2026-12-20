@@ -6,7 +6,7 @@ import {asset,journalRead,journalWrite,signOut} from "./network";
 import PhoneViewport from "./phone-viewport";
 import Editor,{type Draft,type AlbumFile} from "./editor";
 import Places from "./places";
-import Farm from "./farm";
+import {Valley} from "./valley";
 import {profileQuestions} from "./profileQuestions";
 const art=(name:string)=>asset("art/"+name+(name==="farm-pig"?".webp":".png"));
 const icon=(name:string)=><img src={art(name)} className="itemIcon" alt=""/>;
@@ -164,7 +164,6 @@ export default function Journal(){
  }
  function list(){
  if(page==="all")return <>{books()}<div className="directory">{directory.map(k=>navRow(k,k==="profile"?"昵称与问答":undefined))}</div><div className="actions"><button className="soft" onClick={signOut}>退出当前账号</button></div></>;
- if(page==="farm")return <Farm me={me} name={name}/>;
  if(page==="timeline")return timeline();
  if(page==="install")return <div className="prose"><h3>iPhone</h3><p>在 Safari 打开本站，点「分享」→「添加到主屏幕」，开启「作为网页 App 打开」。从桌面图标进入即可独立显示。</p><h3>Android</h3><p>在 Chrome 菜单选择「安装应用」或「添加到主屏幕」。支持全屏的浏览器也可以点下方按钮。</p><button className="primary" onClick={async()=>{try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else notice("请从主屏幕图标进入全屏体验")}catch{notice("当前浏览器请使用添加到主屏幕")}}}><Maximize size={16}/> 进入全屏</button></div>;
  if(page==="profile")return <>{[me,partner].map((u,i)=>{
@@ -205,6 +204,9 @@ export default function Journal(){
  {r.kind==="capsule"&&<>{d.date>today?<><div className="seal">✉</div><p>距离开封还有 {diff(d.date,today)} 天</p><p>{all("letter").filter(l=>l.data.ref===r.id).length} 封信已封存</p>{!letter&&<button className="primary" onClick={()=>openForm("letter",undefined,{ref:r.id})}>写信并封存</button>}</>:<>{head("胶囊已打开")}{all("letter").filter(l=>l.data.ref===r.id).map(l=><article className="perspective" key={l.id}><small>{name(l.owner)}的信</small><p>{l.data.text}</p></article>)}{!all("letter").some(l=>l.data.ref===r.id)&&<p>这枚胶囊没有封存信件。</p>}</>}</>}
  </article></>
  }
+ if(page==="farm")return <PhoneViewport><div className="app">
+   <Valley nickname={me?name(me):""} problem={me?"":problem} retry={refresh} close={back}/>
+ </div></PhoneViewport>;
  const title=page==="diary"?bookName:id?(sections[page]?.[0]||"手帐"):page==="home"?"两人历":sections[page]?.[0]||"手帐";
  const activeTab=page==="timeline"?"home":tabItems.some(([key])=>key===page)?page:"all";
  const createLabel=!id&&page!=="profile"&&all(page).length>0?sections[page]?.[2]:"";

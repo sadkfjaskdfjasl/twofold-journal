@@ -2,12 +2,12 @@ import {useEffect,useRef,useState} from "react";
 import {Heart, X, Pencil} from "lucide-react";
 import {asset,farmRequest} from "./network";
 import FarmMap,{type MapPanel} from "./farmMap";
-import {crops,seeds,orders,farmDay,goods,goodsName,unitPrice,feedYield,duration,shop,shopNotes,buildings,costOf,type Buildable,
+import {crops,seeds,orders,farmDay,goods,goodsName,unitPrice,feedYield,duration,shop,shopNotes,buildings,costOf,type Point,type Buildable,
   type FarmCommand,type Snapshot,type Goods} from "./farmModel";
 import "./farm.css";
-
+import {icon} from "./farmIcons";
 function art(key:string){
-  return <img className="farmArt" src={asset("art/farm-"+key+".webp")} alt=""/>;
+  return <img className="farmArt" src={icon(key)} alt=""/>;
 }
 function product(key:Goods){
   return key==="truffle"?<span className="truffle" aria-hidden>🍄‍🟫</span>:art(key);
@@ -29,6 +29,8 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
   const [error,setError]=useState("");
   const [feedback,show]=useState("");
   const [now,setNow]=useState(Date.now);
+  const position=useRef<Point>({x:548,y:503});
+  const [partner,updatePartner]=useState<Point>();
   const offset=useRef(0);
   const busy=useRef(false);
   const version=useRef(-1);
@@ -45,9 +47,10 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
   async function load(){
     if(busy.current)return;
     try{
-      const response=await farmRequest();
+      const response=await farmRequest(undefined,undefined,position.current);
       if(!response.ok)throw Error();
-      apply(await response.json());
+      const result:Snapshot=await response.json();
+      updatePartner(result.partner);apply(result);
     }catch{setError("暂时连不上农场，请重试")}
   }
   useEffect(()=>{
@@ -120,8 +123,9 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
     if(!plant)return <><p>选中 {count} 块地 · 每块地收两份，双人浇水多收一份。</p>
       <div className="seedChoices">{seeds.map(crop=>{
         const seed=crops[crop];
-        return <button key={crop} disabled={pending||seed.cost*count>farm.coins} onClick={()=>act({type:"sweep",indices:fields,task:"plant",crop})}>
-          {art(crop)}<b>{seed.name}</b><small>{duration(seed.seconds)} · {seed.cost?seed.cost*count+" 金币":"免费"}</small>
+        const locked=seed.level>1+Math.floor(farm.xp/20);
+        return <button key={crop} disabled={pending||locked||seed.cost*count>farm.coins} onClick={()=>act({type:"sweep",indices:fields,task:"plant",crop})}>
+          {art(crop)}<b>{seed.name}</b><small>{locked?"Lv."+seed.level+" 解锁":duration(seed.seconds)} · {seed.cost?seed.cost*count+" 金币":"免费"}</small>
         </button>;
       })}</div></>;
     const ripe=plant.ready<=now;
@@ -157,7 +161,7 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
   }
   function warehouse(){
     return <><p>每次消耗一份库存。饲料用来喂小猪，金币能买种子和开垦菜地。</p>
-      {goods.map(item=><div className="stockRow" key={item}>
+      {goods.filter(k=>k==="truffle"||crops[k].level===1||stock[k]>0).map(item=><div className="stockRow" key={item}>
         {product(item)}<b>{goodsName(item)} ×{stock[item]}</b>
         {item!=="truffle"&&<button disabled={pending||!stock[item]} onClick={()=>act({type:"mill",crop:item},true)}>制饲料 +{feedYield(farm,item)}</button>}
         <button disabled={pending||!stock[item]} onClick={()=>act({type:"sell",item},true)}>卖 {unitPrice(farm,item)} 金币</button>
@@ -183,11 +187,14 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
         </button>;
       })}</div><p>现有 {farm.coins} 金币 · 已开垦 {farm.plots.length}/12 块地</p></>;
     if(panel==="help")return <div className="farmHelp">
-      <p><b>逛农场</b>　点草地让小农夫走过去，拖动画面四处看看。点右侧缩放按钮可以看到更多地方。</p>
+      <p><b>逛农场</b>　点草地让小农夫走过去，拖动画面四处看看。双指捏合缩放、旋转切换角度，点「找我」回到农夫身边。</p>
       <p><b>建造和搬家</b>　点「建造」选择新设施，长按现有建筑、果树或菜地可以搬迁。点空地选址，再点绿色对勾。移动免费，作物继续生长。</p>
       <p><b>种菜</b>　手指划过多块空地可一起播种。划过幼苗浇水，划过成熟作物收获。你们都浇过的菜地会多收一份。</p>
       <p><b>养猪</b>　点猪舍照顾小猪，也可以把上方的饲料拖给它。它吃饱后会找松露。每天一起摸摸它能领额外金币。</p>
       <p><b>经营</b>　红色仓库能加工饲料或卖货，邮箱可交订单。点农舍看两人的农场日记和等级。点苹果树摘果子赚金币。</p>
+      <p><b>新伙伴</b>　建好鸡舍后，点小鸡喂食，再回来收蛋。两人每天都能到爱心花门许愿，第二人许愿有额外奖励。</p>
+      <p>两人都在农场时，能看到对方的昵称和农夫。位置和经营进度约每 12 秒更新，离开后角色会短暂停留。</p>
+      <a href={asset("hollow/credits.txt")} target="_blank" rel="noreferrer">Harvest Hollow · 开源许可与模型鸣谢</a>
     </div>;
     return (
     <div className="orderTicket">
@@ -199,7 +206,7 @@ export default function Farm({me,name}:{me:string;name:(id:string)=>string}){
   }
   return <section className="farm">
     {warning}
-    <FarmMap farm={farm} me={me} now={now} act={act} pending={pending} show={show} open={open}
+    <FarmMap partner={partner} nickname={name(me==="member-1"?"member-2":"member-1")} onMove={p=>position.current=p} farm={farm} me={me} now={now} act={act} pending={pending} show={show} open={open}
       build={build} clearBuild={()=>setBuild(null)} ready={ready}
       sow={indices=>{setFields(indices);open(indices[0])}}/>
     {panel!==null&&<div className="veil" onClick={()=>{if(!pending)open(null)}}>

@@ -1,8 +1,10 @@
+import {varieties} from "./hollow/seeds";
 export const crops = {
-  carrot: {name:"胡萝卜",seconds:45,cost:0,price:2,feed:1},
-  corn: {name:"玉米",seconds:240,cost:2,price:4,feed:2},
-  berry: {name:"草莓",seconds:1200,cost:4,price:7,feed:2},
-  pumpkin: {name:"南瓜",seconds:7200,cost:7,price:12,feed:4}
+  carrot: {level:1,name:"胡萝卜",seconds:45,cost:0,price:2,feed:1},
+  corn: {level:1,name:"玉米",seconds:240,cost:2,price:4,feed:2},
+  berry: {level:1,name:"草莓",seconds:1200,cost:4,price:7,feed:2},
+  pumpkin: {level:1,name:"南瓜",seconds:7200,cost:7,price:12,feed:4},
+  ...varieties
 };
 export type Crop=keyof typeof crops;
 export const seeds=Object.keys(crops) as Crop[];
@@ -20,7 +22,7 @@ export function goodsName(key:Goods){return key==="truffle"?"松露":crops[key].
 export function salePrice(key:Goods){return key==="truffle"?6:crops[key].price}
 export function duration(seconds:number){
   if(seconds<60)return seconds+" 秒";
-  return seconds<3600?seconds/60+" 分钟":seconds/3600+" 小时";
+  return seconds<3600?seconds/60+" 分钟":Math.floor(seconds/3600)+" 小时"+(seconds%3600?(seconds%3600)/60+" 分":"");
 }
 export function farmDay(now:number){return new Date(now+28800000).toISOString().slice(0,10)}
 export type Plant={crop:Crop;ready:number;owner:string;watered:string[]};
@@ -29,6 +31,7 @@ export type FarmState={
   stock:Record<Goods,number>;
   sites:Site[];
   plots:(Plant|null)[];
+  wishes?:Record<string,string>;
   pig:{name:string;meals:number;ready:number;pets:Record<string,string>};
   log:{at:number;who:string;message:string}[];
 };
@@ -37,13 +40,14 @@ export type FarmCommand=
   | {type:"water"|"harvest";index:number}
   | {type:"build";kind:Buildable;point:Point}
   | {type:"move";site:number;point:Point}
+  | {type:"tend";site:number}
   | {type:"pick";site:number}
   | {type:"sweep";task:"plant"|"water"|"harvest";indices:number[];crop?:Crop}
   | {type:"mill";crop:Crop}
   | {type:"sell";item:Goods}
   | {type:"rename";name:string}
   | {type:"feed"|"collect"|"pet"|"deliver"};
-export type Snapshot={farm:FarmState;rev:number;now:number;message?:string};
+export type Snapshot={partner?:Point;farm:FarmState;rev:number;now:number;message?:string};
 
 export type Point={x:number;y:number};
 export const buildings={
@@ -53,13 +57,17 @@ export const buildings={
   mail:{name:"订单箱",width:75},
   tree:{name:"苹果树",width:110},
   mill:{name:"风车磨坊",width:128},
+  coop:{name:"鸡舍",width:110},
+  cherry:{name:"樱花树",width:112},
+  arbor:{name:"爱心花门",width:105},
   field:{name:"菜地",width:112}
 };
 export type Building=keyof typeof buildings;
 export type Site=Point & {kind:Building;index?:number;ready?:number};
-export type Buildable="field"|"tree"|"mill"|"barn";
-export const shop:Buildable[]=["field","mill","tree","barn"];
+export type Buildable="field"|"tree"|"mill"|"barn"|"cherry"|"coop"|"arbor";
+export const shop:Buildable[]=["field","mill","coop","tree","cherry","arbor","barn"];
 export const shopNotes={
+  coop:"喂一袋饲料，5 分钟后卖鸡蛋得 12 金币",cherry:"装饰庭院，轻触飘落花瓣",arbor:"两人每天各许一次愿，一起领金币",
   field:"多种一块地",tree:"每半小时摘苹果赚 5 金币",mill:"每份作物多制一袋饲料",barn:"第二座仓库让每份售价提高 1 金币"
 };
 export function layout(count:number):Site[]{
@@ -75,6 +83,9 @@ export function costOf(farm:FarmState,kind:Buildable){
     case "field":return prices[count];
     case "mill":return count?undefined:15;
     case "tree":return count>=12?undefined:25;
+    case "coop":return count>=3?undefined:18;
+    case "cherry":return count>=8?undefined:8;
+    case "arbor":return count?undefined:12;
     case "barn":return count>=2?undefined:60;
   }
 }

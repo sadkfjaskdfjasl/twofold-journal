@@ -17,5 +17,5 @@ export async function signIn(email:string){
  localStorage.setItem(sessionKey,out.token);window.dispatchEvent(new Event("journal-session"))
 }
 
-export const farmRequest=(command?:import("./farmModel").FarmCommand,rev?:number)=>
-  request({action:"farm",token:session(),command,rev});
+export const farmRequest=(command?:import("./farmModel").FarmCommand,rev?:number,position?:import("./farmModel").Point)=>
+  request({action:"farm",token:session(),command,rev,position});

@@ -59,3 +59,16 @@
 .steppingStone:nth-child(even){transform:rotate(-13deg) scale(.89)}
 .woodland{filter:hue-rotate(25deg) saturate(.7)}
 .mapSite.pen .mapTag{max-width:105px}
+.mapTouches.three canvas,.worldLabels,.worldLoading{position:absolute;inset:0;width:100%;height:100%}
+.worldLabels{isolation:isolate;pointer-events:none;z-index:1}
+.worldLabels .mapSite{background:none;transform:translate(-50%,-50%);clip-path:none;border:none;pointer-events:auto;border-radius:45%}
+.worldLabels .mapSite .mapTag{font-size:11px;padding:3px 6px;box-shadow:0 2px 3px #69451050;border-color:#986125b3}
+.worldLabels .field.plant .mapTag{font-size:24px;border:none;box-shadow:none}
+.worldLabels .mapSite.brushed{background:#ffed5c55;outline:2px solid white}
+.worldLabels .mapSite:not(.field) .mapTag{bottom:-5%}
+.worldLabels .mapSite.field:not(.plant) .mapTag{bottom:0;transform:translate(-50%,44%)}
+.mapControls,.gameDock,.mapConfirm{z-index:3}
+.worldLoading{background:linear-gradient(#a8daeb,#e5f1c8 64%,#aad064);display:grid;place-content:center;justify-items:center;gap:16px;font-weight:bold;z-index:4}
+.worldLoading img{width:112px;height:112px}
+.farmHelp a{font-size:12px;color:#866344}
+.otherFarmer{position:absolute;z-index:2;pointer-events:none;transform:translate(-50%,-100%);background:#983a59e6;border:1px solid #ffe6d7;border-radius:15px;color:white;padding:3px 8px;font-size:12px;max-width:115px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

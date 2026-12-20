@@ -6,12 +6,13 @@ import {asset,journalRead,journalWrite,signOut} from "./network";
 import PhoneViewport from "./phone-viewport";
 import Editor,{type Draft,type AlbumFile} from "./editor";
 import Places from "./places";
+import Farm from "./farm";
 import {profileQuestions} from "./profileQuestions";
-const art=(name:string)=>asset("art/"+name+".png");
+const art=(name:string)=>asset("art/"+name+(name==="farm-pig"?".webp":".png"));
 const icon=(name:string)=><img src={art(name)} className="itemIcon" alt=""/>;
 
 const getPhoto=(r:Row)=>r.data.photo;
-const directory=["note","place","profile","install"];
+const directory=["farm","note","place","profile","install"];
 const tabItems=[["home","今日",CalendarDays],["memory","相册",Picture],["diary","日记",BookOpen],["mood","心情",Smile],["all","手帐",NotebookTabs]] as const;
 export default function Journal(){
  const [rows,setRows]=useState<Row[]>([]),[me,setMe]=useState(""),[route,routeTo]=useState("home"),[draft,edit]=useState<Draft|null>(null),[message,msg]=useState(""),[problem,fail]=useState(""),[query,search]=useState(""),[filter,filterBy]=useState("全部"),[when,whenSet]=useState(""),[today,setToday]=useState(""),[busy,setBusy]=useState(false);
@@ -163,6 +164,7 @@ export default function Journal(){
  }
  function list(){
  if(page==="all")return <>{books()}<div className="directory">{directory.map(k=>navRow(k,k==="profile"?"昵称与问答":undefined))}</div><div className="actions"><button className="soft" onClick={signOut}>退出当前账号</button></div></>;
+ if(page==="farm")return <Farm me={me} name={name}/>;
  if(page==="timeline")return timeline();
  if(page==="install")return <div className="prose"><h3>iPhone</h3><p>在 Safari 打开本站，点「分享」→「添加到主屏幕」，开启「作为网页 App 打开」。从桌面图标进入即可独立显示。</p><h3>Android</h3><p>在 Chrome 菜单选择「安装应用」或「添加到主屏幕」。支持全屏的浏览器也可以点下方按钮。</p><button className="primary" onClick={async()=>{try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else notice("请从主屏幕图标进入全屏体验")}catch{notice("当前浏览器请使用添加到主屏幕")}}}><Maximize size={16}/> 进入全屏</button></div>;
  if(page==="profile")return <>{[me,partner].map((u,i)=>{

@@ -16,3 +16,6 @@ export async function signIn(email:string){
  if(!res.ok||!out.token)throw Error(out.error||"暂时无法进入，请重试");
  localStorage.setItem(sessionKey,out.token);window.dispatchEvent(new Event("journal-session"))
 }
+
+export const farmRequest=(command?:import("./farmModel").FarmCommand,rev?:number)=>
+  request({action:"farm",token:session(),command,rev});

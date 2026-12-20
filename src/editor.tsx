@@ -48,7 +48,7 @@ export default function Editor({draft,rows,save,saveAlbum,close}:{draft:Draft;ro
  {k==="note"&&text("留给对方","冰箱里的桃子给你留了一个。",true)}
  {k==="letter"&&text("封存的信","写完保存，等约定的那一天一起拆开。",true)}
  {k==="capsule"&&<p className="hint">建好后，两个人分别写信。到开封日就能一起拆开。</p>}
- {k==="place"&&<><div className="field">点地图选位置<Places items={[]} autoLocate={!draft.row} point={data.lat && data.lng?[+data.lat,+data.lng]:undefined} select={(lat,lng)=>set(d=>({...d,lat,lng}))}/></div><div className="pair">{input("lat","纬度","-85 至 85",true)}{input("lng","经度","-180 至 180",true)}</div>{text("这里的故事","为什么想记住这个地方？")}</>}
+ {k==="place"&&<><label className="field">城市（选填）<input maxLength={32} value={data.city||""} placeholder="每个新城市送一只纪念风铃" onChange={e=>change("city",e.target.value)}/></label><div className="field">点地图选位置<Places items={[]} autoLocate={!draft.row} point={data.lat && data.lng?[+data.lat,+data.lng]:undefined} select={(lat,lng)=>set(d=>({...d,lat,lng}))}/></div><div className="pair">{input("lat","纬度","-85 至 85",true)}{input("lng","经度","-180 至 180",true)}</div>{text("这里的故事","为什么想记住这个地方？")}</>}
  {k==="profile"&&<section className="manualQuestions" aria-label="自定义问答">
    {questions.map((item,index)=><fieldset key={item.id} className="manualQuestion">
      <legend>问答 {index+1}</legend>

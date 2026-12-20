@@ -6,13 +6,14 @@ import {asset,journalRead,journalWrite,signOut} from "./network";
 import PhoneViewport from "./phone-viewport";
 import Editor,{type Draft,type AlbumFile} from "./editor";
 import Places from "./places";
+import {Daily,Coupons,couponHint} from "./couple";
 import {Valley} from "./valley";
 import {profileQuestions} from "./profileQuestions";
 const art=(name:string)=>asset("art/"+name+(name==="farm-pig"?".webp":".png"));
 const icon=(name:string)=><img src={art(name)} className="itemIcon" alt=""/>;
 
 const getPhoto=(r:Row)=>r.data.photo;
-const directory=["farm","note","place","profile","install"];
+const directory=["farm","coupon","note","place","profile","install"];
 const tabItems=[["home","今日",CalendarDays],["memory","相册",Picture],["diary","日记",BookOpen],["mood","心情",Smile],["all","手帐",NotebookTabs]] as const;
 export default function Journal(){
  const [rows,setRows]=useState<Row[]>([]),[me,setMe]=useState(""),[route,routeTo]=useState("home"),[draft,edit]=useState<Draft|null>(null),[message,msg]=useState(""),[problem,fail]=useState(""),[query,search]=useState(""),[filter,filterBy]=useState("全部"),[when,whenSet]=useState(""),[today,setToday]=useState(""),[busy,setBusy]=useState(false);
@@ -121,6 +122,7 @@ export default function Journal(){
  function home(){
    const upcoming=recent.filter(item=>item.date>=today).slice(0,3);
    return <>{hero()}{moodsModule()}
+     {today&&me&&<Daily {...{me,name,today,busy,write}} rows={all("answer")}/>}
      {upcoming.length>0&&<>{head("纪念日倒计时")}{upcoming.map(({r,date})=>eventBar(r,date))}</>}
      {timeline()}
    </>;
@@ -163,7 +165,8 @@ export default function Journal(){
    const choice=choices[Math.floor(Math.random()*choices.length)];go("wish/"+choice.id);
  }
  function list(){
- if(page==="all")return <>{books()}<div className="directory">{directory.map(k=>navRow(k,k==="profile"?"昵称与问答":undefined))}</div><div className="actions"><button className="soft" onClick={signOut}>退出当前账号</button></div></>;
+ if(page==="all")return <>{books()}<div className="directory">{directory.map(k=>navRow(k,k==="profile"?"昵称与问答":k==="coupon"?couponHint(all("coupon"),me,today):undefined))}</div><div className="actions"><button className="soft" onClick={signOut}>退出当前账号</button></div></>;
+ if(page==="coupon")return me?<Coupons {...{me,name,today,busy,write}} rows={all("coupon")}/>:null;
  if(page==="timeline")return timeline();
  if(page==="install")return <div className="prose"><h3>iPhone</h3><p>在 Safari 打开本站，点「分享」→「添加到主屏幕」，开启「作为网页 App 打开」。从桌面图标进入即可独立显示。</p><h3>Android</h3><p>在 Chrome 菜单选择「安装应用」或「添加到主屏幕」。支持全屏的浏览器也可以点下方按钮。</p><button className="primary" onClick={async()=>{try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else notice("请从主屏幕图标进入全屏体验")}catch{notice("当前浏览器请使用添加到主屏幕")}}}><Maximize size={16}/> 进入全屏</button></div>;
  if(page==="profile")return <>{[me,partner].map((u,i)=>{
@@ -196,7 +199,7 @@ export default function Journal(){
  return <><div className="sectionHead"><span className="dateLabel">{byline(r)}</span>{owner&&r.kind!=="capsule"&&textLink("编辑",()=>openForm(r.kind,r))}</div>
  <article className={"detailBody "+r.kind}><h2>{d.title||d.mood||(r.kind==="memory"?"相册照片":sections[r.kind]?.[0])}</h2>
  {r.kind==="event"&&<div className="poster" style={d.photo?{backgroundImage:"linear-gradient(#0004,#0006),url("+getPhoto(r)+")"}:{}}><b>{diffLabel(diff(nextDate(d.date,d.repeat==="annual",today),today))}</b><strong>{Math.abs(diff(nextDate(d.date,d.repeat==="annual",today),today))}</strong><span>天 · {fmt(nextDate(d.date,d.repeat==="annual",today))}</span></div>}
- {r.kind==="place"&&<Places items={[r]}/>}
+ {r.kind==="place"&&<>{d.city&&<p>{d.city}</p>}<Places items={[r]}/></>}
  {r.kind!=="event"&&r.kind!=="memory"&&photo(r)}{r.kind!=="memory"&&<p>{d.text}</p>}{d.tag&&<small>适合 · {d.tag}</small>}{d.care&&<p>希望你 · {d.care}</p>}{r.kind==="diary"&&d.mood&&<p>那天的心情 · {d.mood}</p>}
  {r.kind==="memory"&&<>{piece(r)}{all("view").filter(x=>x.data.ref===r.id).map(piece)}{!owner&&<button className="soft" onClick={()=>openForm("view",ownView,{ref:r.id})}>{ownView?"编辑我的视角":"＋ 添加我的视角"}</button>}{all("mood").filter(x=>x.data.date===d.date&&x.data.visibility!=="private").map(x=><p key={x.id}>{byline(x)} · {x.data.mood}</p>)}</>}
  {r.kind==="note"&&<button disabled={busy} className="soft" onClick={()=>toggle("star",r.id)}>{mine("star",r.id)?.data.active==="1"?"★ 已收藏":"☆ 收藏纸条"}</button>}
@@ -205,7 +208,7 @@ export default function Journal(){
  </article></>
  }
  if(page==="farm")return <PhoneViewport><div className="app">
-   <Valley nickname={me?name(me):""} problem={me?"":problem} retry={refresh} close={back}/>
+   <Valley me={me} photos={all("memory").filter(r=>r.data.photo).slice(0,3).map(getPhoto)} nickname={me?name(me):""} problem={me?"":problem} retry={refresh} close={back}/>
  </div></PhoneViewport>;
  const title=page==="diary"?bookName:id?(sections[page]?.[0]||"手帐"):page==="home"?"两人历":sections[page]?.[0]||"手帐";
  const activeTab=page==="timeline"?"home":tabItems.some(([key])=>key===page)?page:"all";

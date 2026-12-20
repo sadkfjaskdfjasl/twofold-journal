@@ -51,6 +51,7 @@ export class Socket {
       if(result.status===401){this.stop();parent.postMessage('valley:login',location.origin);return}
       if(!result.ok)throw Error(String(result.status));
       const data=await result.json();
+      if(data.receipts)parent.postMessage({kind:'valley:rewards',...data.receipts},location.origin);
       this.clock.add(start,data.serverNow,performance.now());
       this.queue.splice(0,take.length);
       this.version=data.version;this.serial=data.serial;this.last=Date.now();

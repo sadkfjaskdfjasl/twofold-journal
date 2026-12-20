@@ -1,0 +1,37 @@
+.pairPaper,.pairTicket,.pairHistory section{color:#433a31;overflow-wrap:anywhere}
+.pairPaper{margin:14px 0 6px;padding:11px 14px 12px;border:1px solid #dccfb3;border-radius:7px;background:repeating-linear-gradient(transparent 0 26px,#ddcda42e 26px 27px),linear-gradient(#fffdf4,#fff7e4);box-shadow:0 2px 3px #60381015,inset 0 0 0 3px #fff9}
+.pairLine,.pairLine strong,.pairLine span,.pairWallet>.primary{display:flex;align-items:center;gap:6px}
+.pairLine{justify-content:space-between;font-size:13px;color:#7a694d}
+.pairLine strong{font-size:15px;color:#955020}
+.pairLine svg{flex:none}
+.pairLine strong svg{color:#d06253}
+.pairLink{color:#146791;padding:5px;font-weight:600}
+.pairInk{flex:none;padding:8px 16px;min-height:36px;font-size:14px;color:white;border-radius:20px;font-weight:600;background:linear-gradient(#3093bd,#12689b);box-shadow:inset 0 1px 2px #07518266,0 1px 1px white}
+.pairPaper h3,.pairTicket h3,.pairHistory h3{font-size:17px;line-height:1.58;margin:8px 0 10px}
+.pairAnswer{font-size:14px;padding:8px 0;border-top:1px dashed #dec9a7}
+.pairAnswer b{color:#875a37}
+.pairAnswer small{margin-left:8px;color:#826f59;display:inline-block}
+.pairAnswer p,.pairTicket p{font-size:15px;white-space:pre-wrap;line-height:1.6;margin:4px 0}
+.pairPaper .pairAnswer p{max-height:10em;overflow:auto}
+.pairHistory{overflow:auto;padding:0 18px 32px;background:#fffbf3}
+.pairHistory section{padding:18px 0;border-bottom:1px solid #decba5}
+.pairHistory section>b,.pairHint,.pairBlank{font-size:14px;color:#766852}
+.pairHint{margin-bottom:14px}
+.pairWallet{padding:18px 12px}
+.pairTabs{display:flex;border-radius:8px;border:1px solid #c7bca9;overflow:hidden;background:linear-gradient(#fff,#e8e3db);margin-bottom:16px}
+.pairTabs button{flex:1;min-height:42px;font-size:14px}
+.pairTabs button[aria-pressed=true]{background:linear-gradient(#136b9b,#349cce);color:white;font-weight:bold;box-shadow:inset 0 1px 4px #06426380}
+.pairWallet>.primary{margin:auto;justify-content:center;width:100%}
+.pairTicket{border-radius:10px;border:1px solid #e5ca9e;padding:14px 16px 10px;background:linear-gradient(105deg,#fffdf0,#ffedca);margin:14px 0;box-shadow:0 2px 4px #86532924,inset 0 0 0 4px #fff8}
+.pairTicket.sent{border-color:#e3b8a9;background:linear-gradient(115deg,#fff8ef,#ffdfd6)}
+.pairTicket.spent{filter:grayscale(.75)}
+.pairTicket .pairLine b{color:#b2472c;flex:none;border:1px solid;border-radius:5px;padding:3px 7px;transform:rotate(-5deg)}
+.pairTicket small{font-size:12px}
+.pairStub{margin:12px -16px 0;padding:10px 16px 0;border-top:1px dashed #c6a678;position:relative}
+.pairStub:before,.pairStub:after{content:'';position:absolute;width:13px;height:13px;top:-7px;left:-7px;border-radius:50%;background:#f7f5ef;box-shadow:inset -1px 0 2px #9e703677}
+.pairStub:after{right:-7px;left:auto;transform:rotate(180deg)}
+.pairBlank{text-align:center;padding:40px 16px;line-height:1.8}
+.pairPresets{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.pairPresets button{color:#81482c;padding:7px 8px;font-size:13px;border-radius:6px;background:#ffefd7;border:1px solid #eacead}
+.pairSheet form{padding-inline:16px}
+.pairSheet input,.pairSheet textarea{font-size:16px}

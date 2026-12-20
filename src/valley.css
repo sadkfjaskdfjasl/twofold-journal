@@ -9,3 +9,16 @@
 .valleyRetry{position:absolute;bottom:10%;left:4%;right:4%;background:#fff5da;display:flex;align-items:center;justify-content:center;padding:8px;border-radius:18px;font-size:14px}
 .valleyLoading{display:grid;place-content:center;justify-items:center;gap:14px;color:#375342;text-align:center}
 .valleyRoom>header button{min-width:64px;justify-content:center}
+.valleyGift{position:absolute;pointer-events:none;top:21%;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#fff7dbf5;border:3px double #bc8947;border-radius:12px;padding:10px 18px;box-shadow:0 3px 12px #45280044;font-size:14px;text-align:center;color:#643b19;line-height:1.7}
+.valleyGift b{color:#286340}
+.valleyReceipts{list-style:none;padding:6px 11px;background:#fff3ce;max-height:152px;overflow-y:auto}
+.valleyReceipts time{color:#916638;font-size:12px;margin-right:10px}
+.valleyPhotos{display:flex;gap:3%;margin:15px 0 24px}
+.valleyPhotos img{width:31%;aspect-ratio:1;object-fit:cover;border:5px solid white;box-shadow:0 2px 5px #582d2140;transform:rotate(-4deg)}
+.valleyPhotos img:nth-child(2){transform:rotate(3deg)}
+.valleyLights{position:absolute;inset:0}
+.valleyLights i{position:absolute;left:5%;top:8%;width:6px;height:6px;border-radius:50%;animation:valleyBurst 1.5s ease-out 3;box-shadow:0 -44px #fff38d,0 44px #ffc247,-44px 0 #fc8080,44px 0 #73eeff,30px 30px #ff9d4c,-30px -30px #fe609b,-30px 30px #fff,30px -30px #ffe373,12px 22px #66ffb2,-12px -22px white,22px -12px gold,-22px 12px pink}
+.valleyLights i:nth-child(2){left:90%;top:70%;animation-delay:.35s}
+.valleyLights i:nth-child(3){left:60%;top:-40%;animation-delay:.65s}
+@keyframes valleyBurst{from{transform:scale(0)}to{transform:scale(1.65);opacity:0}}
+@media(prefers-reduced-motion:reduce){.valleyLights{display:none}}

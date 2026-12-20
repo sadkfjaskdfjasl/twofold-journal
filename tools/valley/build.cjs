@@ -1,4 +1,5 @@
 const fs=require('node:fs'),path=require('node:path');
+const locale=require('./language.cjs');
 const here=__dirname,app=path.resolve(here,'../..');
 const work=path.resolve(app,'../../work');
 const pkg=process.env.HOLLOW_DIR||path.join(work,'harvest-hollow');
@@ -22,12 +23,14 @@ async function build(){
     absWorkingDir:app,entryPoints:[source+'/js/main.js'],bundle:true,format:'esm',target:'es2022',minify:true,metafile:true,
     nodePaths:[app+'/node_modules'],entryNames:'app-[hash]',outdir:out,legalComments:'eof',
     plugins:[{name:'journal',setup(api){
+      api.onLoad({filter:/\/public\/js\/main\.js$/},({path:file})=>({contents:read(file).replace('${BRAND} ·','我们的山谷 ·')}));
       api.onResolve({filter:/\/net\/socket\.js$/},()=>({path:here+'/socket.js'}));
       api.onLoad({filter:/\/net\/asset-base\.js$/},({path:file})=>({contents:read(file).replace('export const ASSET_BASE = readBase();',"export const ASSET_BASE = '"+root+"';")}));
-      api.onLoad({filter:/\/i18n\/core\.js$/},({path:file})=>({contents:read(here+'/zh.js')+'\n'+read(file).replace('EN[k] = en[k];','EN[k] = zhValue(k,en[k]);')}));
+      api.onLoad({filter:/\/i18n\/core\.js$/},({path:file})=>({contents:read(here+'/zh.js')+'\n'+locale.core(read(file)).replace('EN[k] = en[k];','EN[k] = zhValue(k,en[k]);')}));
       api.onLoad({filter:/\/ui\/toolbar\.js$/},({path:file})=>({contents:read(file).replace("if (!def) return fallback;","if (!def) return fallback; if (def.id==='hand') return '手';")}));
       api.onLoad({filter:/\/ui\/harness\/boot\.js$/},()=>({contents:"export function bootHarness(){return ()=>{}}"}));
-      api.onLoad({filter:/\/i18n\/names\.js$/},({path:file})=>({contents:read(file).replace('const enName = (id, family) => {',read(here+'/items.js')+'\nconst enName = (id, family) => {if(Object.hasOwn(itemZh,id))return itemZh[id];').replaceAll('pluralOf(enName(id, family), v)','enName(id, family)').replaceAll('pluralOf(en, 2)','en').replace("if (lang() !== 'bg') return english;", "if (family==='TUTORIAL'&&lessons[id])return lessons[id];if (lang() !== 'bg') return english;")}));
+      api.onLoad({filter:/\/i18n\/names\.js$/},({path:file})=>({contents:locale.names(read(file)).replace('const enName = (id, family) => {',read(here+'/items.js')+'\nconst enName = (id, family) => {if(Object.hasOwn(itemZh,id))return itemZh[id];').replaceAll('pluralOf(enName(id, family), v)','enName(id, family)').replaceAll('pluralOf(en, 2)','en').replace("if (lang() !== 'bg') return english;", "if (family==='TUTORIAL'&&lessons[id])return lessons[id];if (lang() !== 'bg') return english;")}));
+      api.onLoad({filter:/\/public\/js\/ui\/.*\.js$/},({path:file})=>({contents:locale.ui(file,read(file))}));
     }}]
   });
   const js=path.basename(Object.keys(result.metafile.outputs)[0]);
@@ -36,7 +39,7 @@ async function build(){
     .replace(/<link rel="manifest".*?>/,'').replaceAll('="/','="./')
     .replace('<head>','<head><meta name="hh-build" content="'+version+'">')
     .replaceAll('Waking up the farm…','正在唤醒山谷…').replaceAll('Opening the gate…','正在开门…').replace('./js/main.js','./'+js).replace('</head>', '<style>'+read(here+'/journal.css')+'</style></head>');
-  fs.writeFileSync(out+'/index.html',html);
+  fs.writeFileSync(out+'/index.html',locale.html(html));
   console.log(js);
 }
 build().catch(e=>{console.error(e.message);process.exit(1)});

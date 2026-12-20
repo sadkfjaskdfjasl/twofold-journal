@@ -60,7 +60,7 @@ export function Valley({me,photos,nickname,problem,retry,close}:Props){
   return <div className="valleyRoom">
     <header><button onClick={leave} aria-label="返回手帐"><ChevronLeft size={18}/>手帐</button><strong>我们的山谷</strong>
       <button onClick={()=>help(true)}><BookOpen size={16}/>指南</button></header>
-    {launched?<iframe ref={ref} title="双人山谷" allow="fullscreen; autoplay" src={asset("valley/index.html?v=2")}/>:
+    {launched?<iframe ref={ref} title="双人山谷" allow="fullscreen; autoplay" src={asset("valley/index.html?v=3")}/>:
       <div className="valleyLoading" role="status">{problem?<>{problem}<button className="primary" onClick={retry}>重新连接</button></>:"正在打开山谷…"}</div>}
     {slow&&!ready&&<div className="valleyRetry">连接时间较长，请检查网络。<button onClick={()=>ref.current?.contentWindow?.location.reload()}>重试</button></div>}
     {banner.length>0&&!guide&&<div role="status" className="valleyGift">
@@ -89,7 +89,7 @@ export function Valley({me,photos,nickname,problem,retry,close}:Props){
       {photos.length>0&&<><h3>山谷相框</h3><div className="valleyPhotos">{photos.map((src,i)=><img key={i} src={src} alt="相册留影"/>)}</div></>}
       <h3>离开之前</h3>
       <p>进度自动保存。两人同在时约每 3.5 秒同步，单人时约 10 秒。出现连接提示时，请等保存完成再离开。山谷使用游戏内金币和橡果，无需充值。</p>
-      <p><a href={asset("valley/credits.txt")} target="_blank" rel="noreferrer">Harness Hollow · 开源许可及鸣谢</a></p></article>
+      <p><a href={asset("valley/credits.txt")} target="_blank" rel="noreferrer">开源许可及鸣谢（原文）</a></p></article>
     </section></div>}
   </div>;
 }

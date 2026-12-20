@@ -273,7 +273,7 @@ function zhValue(k,v){
  if(zhKeys[k])return zhKeys[k];
  if(v&&typeof v==='object')return Object.fromEntries(Object.entries(v).map(([key,value])=>[key,zhValue('',value)]));
  if(typeof v!=='string')return v;
- return zhLabels.get(v.toLowerCase())??v.replace(/^Level (\{\w+\})$/,'$1 级').replace(/^Unlocks at level (\{\w+\})$/,'$1 级解锁').replace(/\{n\} coins/g,'{n} 金币');
+ return zhLabels.get(v.toLowerCase())??valleyText(v).replace(/^Level (\{\w+\})$/,'$1 级').replace(/^Unlocks at level (\{\w+\})$/,'$1 级解锁').replace(/\{n\} coins/g,'{n} 金币');
 }
 Object.assign(zhKeys,{
  'shell.boot.waking':'正在唤醒山谷…','shell.boot.open':'正在开门…','shell.boot.retry':'正在重新连接…','shell.boot.asleep':'还没连上，正在重试…',
